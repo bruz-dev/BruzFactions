@@ -1,5 +1,6 @@
 package com.bruz.factions;
 import com.bruz.factions.core.State;
+import com.bruz.factions.core.ClaimOutline;
 import journeymap.api.v2.common.JourneyMapPlugin;
 import journeymap.api.v2.server.*;
 import journeymap.api.v2.server.overlay.*;
@@ -16,6 +17,9 @@ import java.util.*;
 @JourneyMapPlugin(apiVersion="2.0.0")
 public final class ClaimMapPlugin implements IServerPlugin {
     private IServerOverlayAPI api;
+    private record Territory(String dimension,String faction,String group){}
+    private record Session(ServerPlayer player,String dimension){}
+    private final Map<UUID,Session> sessions=new HashMap<>();
     private final Map<UUID,Map<String,ServerPolygon>> sent=new HashMap<>();
     private final Map<UUID,Long> revisions=new HashMap<>();
     public String getModId(){return BruzFactions.ID;}
@@ -25,7 +29,7 @@ public final class ClaimMapPlugin implements IServerPlugin {
         ClaimMapBridge.available=true;
         ClaimMapBridge.invalidate=id->{revisions.remove(id);sent.remove(id);};
         ClaimMapBridge.sync=this::tick;
-        ClaimMapBridge.reset=()->{sent.clear();revisions.clear();};
+        ClaimMapBridge.reset=()->{sent.clear();revisions.clear();sessions.clear();};
     }
     private void tick(MinecraftServer server){
         if(!BruzFactions.active())return;
@@ -33,32 +37,48 @@ public final class ClaimMapPlugin implements IServerPlugin {
         for(var p:server.getPlayerList().getPlayers()){
             UUID id=p.getUUID();online.add(id);
             if(p.tickCount<40)continue;
+            var session=new Session(p,p.level().dimension().location().toString());
+            if(!session.equals(sessions.put(id,session))){sent.remove(id);revisions.remove(id);}
             long rev=FactionCommands.revision;
             if(Objects.equals(revisions.get(id),rev))continue;
             try{refresh(p);revisions.put(id,rev);}catch(RuntimeException e){BruzFactions.LOGGER.warn("Claim overlay sync failed",e);sent.remove(id);revisions.remove(id);}
         }
-        sent.keySet().retainAll(online);revisions.keySet().retainAll(online);
+        sent.keySet().retainAll(online);revisions.keySet().retainAll(online);sessions.keySet().retainAll(online);
     }
     private void refresh(ServerPlayer p){
         var id=p.getUUID();var st=BruzFactions.state();
         Map<String,ServerPolygon> next=new HashMap<>();
+        // Visibility is applied before geometric merging; hidden chunks must
+        // never contribute to an outsider's fill, outline, tooltip or hole.
+        Map<Territory,List<State.Claim>> territories=new HashMap<>();
         if(!ClaimMapBridge.disabled.contains(id))for(var dim:st.claims.values())for(var c:dim.values()){
             if(!st.mapVisible(c,id.toString()))continue;
-            var f=st.factions.get(c.faction);var g=c.group==null?null:f.groups.get(c.group);
-            String key="claim:"+c.ref();
-            int x=c.x&~15,z=c.z&~15,y=64;
-            var ring=new OverlayPoints(List.of(BlockPos.asLong(x,y,z),BlockPos.asLong(x+16,y,z),BlockPos.asLong(x+16,y,z+16),BlockPos.asLong(x,y,z+16)));
+            var key=new Territory(c.dimension,c.faction,c.group);
+            territories.computeIfAbsent(key,k->new ArrayList<>()).add(c);
+        }
+        for(var entry:territories.entrySet()){
+            var territory=entry.getKey();var claims=entry.getValue();
+            var f=st.factions.get(territory.faction);
+            var g=territory.group==null?null:f.groups.get(territory.group);
+            String key="territory:"+territory.dimension+":"+f.id+":"+(g==null?"ungrouped":g.id);
+            var chunks=claims.stream().map(c->new ClaimOutline.Point(c.x>>4,c.z>>4)).toList();
+            var polygons=ClaimOutline.merge(chunks).stream()
+                .map(poly->new OverlayPolygon(ring(poly.outer()),poly.holes().stream().map(ClaimMapPlugin::ring).toList())).toList();
             var format=ChatFormatting.getByName(g==null?f.color:g.color);
             int color=format==null||format.getColor()==null?0xFFFFFF:format.getColor();
-            String label=c.name.isBlank()?(g==null?f.name:g.name):c.name;
+            String label=g==null?f.name:g.name;
+            if(claims.size()==1&&!claims.getFirst().name.isBlank())label=claims.getFirst().name;
             var props=new OverlayShapeProps(color,0.20f,color,1.5f,0.9f,1000,2,16384,EnumSet.of(Context.UI.Fullscreen,Context.UI.Minimap),EnumSet.allOf(Context.MapType.class),label,f.name+(g==null?"":" / "+g.name));
-            var dimension=ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(c.dimension));
-            next.put(key,new ServerPolygon(key,dimension,List.of(new OverlayPolygon(ring,List.of())),props));
+            var dimension=ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(territory.dimension));
+            next.put(key,new ServerPolygon(key,dimension,polygons,props));
         }
         var old=sent.get(id);
         if(old==null){api.clearAll(p,getModId());old=Map.of();}
         for(String key:old.keySet())if(!next.containsKey(key))api.remove(p,getModId(),key);
         for(var e:next.entrySet())if(!e.getValue().equals(old.get(e.getKey())))api.show(p,getModId(),e.getValue());
         sent.put(id,next);
+    }
+    private static OverlayPoints ring(List<ClaimOutline.Point> points){
+        return new OverlayPoints(points.stream().map(p->BlockPos.asLong(p.x()*16,64,p.z()*16)).toList());
     }
 }
