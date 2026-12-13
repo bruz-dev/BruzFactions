@@ -24,15 +24,15 @@ public final class CoreTest {
         check(s.decision(f,cl,b,"access.door",false).allowed(),"group priority beats lower role");
         check(s.decision(f,cl,c,"access.door",false).allowed(),"group applies to outsiders");
         check(!s.decision(f,extra,c,"access.door",false).allowed(),"group does not apply outside its territory");
-        r.priority=70;check(!s.decision(f,cl,b,"access.door",false).allowed(),"higher role beats group");
-        setRegionPriority(cl,80);setRule(f,cl,"everyone","access.door","allow");
+        r.priority=100;setRegionPriority(g,0);check(s.decision(f,cl,b,"access.door",false).allowed(),"group overrides even maximum global priority");
+        setRegionPriority(g,100);setRegionPriority(cl,0);setRule(f,cl,"everyone","access.door","allow");
         check(s.decision(f,cl,b,"access.door",false).allowed(),"higher chunk beats role");
         setRule(f,cl,"everyone","access.door","unset");
-        check(!s.decision(f,cl,b,"access.door",false).allowed(),"unset restores role precedence");
-        setRegionPriority(cl,50);setRule(f,cl,"everyone","access.door","deny");
-        check(!s.decision(f,cl,c,"access.door",false).allowed(),"equal priority chunk overrides group");
+        check(s.decision(f,cl,b,"access.door",false).allowed(),"unset falls back to group");
+        setRegionPriority(cl,0);setRule(f,cl,"everyone","access.door","deny");
+        check(!s.decision(f,cl,c,"access.door",false).allowed(),"lower numeric claim priority still overrides group");
         setRule(f,cl,"everyone","access.door","unset");
-        r.priority=40;setRegionPriority(cl,60);
+        r.priority=40;setRegionPriority(cl,60);setRegionPriority(g,50);
         f.rules.get("rank:"+r.id).priority=99;
         check(permissionPriority(f,f,"rank:"+r.id,f.rules.get("rank:"+r.id))==40,"role priority overrides legacy per-rule priority");
         f.rules.get("rank:"+r.id).priority=null;
@@ -142,6 +142,34 @@ public final class CoreTest {
         for(int i=0;i<100000;i++){int index=i%300;var fac=load.faction("Faction "+index);var claim=load.owned(fac).getFirst();if(load.decision(fac,claim,visitors.get(index),"block.break",false).allowed())allows++;if(!load.decision(fac,claim,visitors.get((index+1)%300),"block.break",false).allowed())denies++;}
         check(allows==100000&&denies==100000,"large fixture authorization correctness");
         System.out.println("200,000 indexed permission checks: "+((System.nanoTime()-began)/1_000_000)+" ms (informational)");
+        // Individual grants are independent of membership and can be prepared before first login.
+        State individuals=new State();var fi=individuals.create("Individual Test",id());
+        String future=individuals.addIndividual(fi,"FuturePlayer",null,90);
+        check(future.equals("playername:futureplayer"),"case insensitive reservation");
+        rejected(()->individuals.addIndividual(fi,"FUTUREPLAYER",null,90));
+        rejected(()->individuals.addIndividual(fi,"bad name",null,50));
+        rejected(()->individuals.addIndividual(fi,"InvalidPriority",null,101));
+        setRule(fi,fi,future,"block.break","allow");
+        rejected(()->setRule(fi,fi,future,"member.invite","allow"));
+        String real=id(),other=id();
+        check(!individuals.decision(fi,null,real,"block.break",false).allowed(),"reservation not applied to guessed UUID");
+        individuals.rebuild();
+        check(individuals.bindIndividuals(real,"FuTuRePlAyEr")==1,"reservation binds at actual login");
+        check(individuals.decision(fi,null,real,"block.break",false).allowed(),"individual grant works for nonmember");
+        check(!individuals.decision(fi,null,other,"block.break",false).allowed(),"grant isolated by UUID");
+        check(individuals.bindIndividuals(other,"FuturePlayer")==0,"name reuse cannot inherit bound grants");
+        check(individualRule(fi,"player:"+real).priority==90,"priority preserved on binding");
+        var ci=individuals.addClaim(fi,"overworld",0,64,0,128);var gi=new Group();gi.name="factory";gi.priority=1;fi.groups.put(gi.id,gi);ci.group=gi.id;ci.priority=0;
+        setRule(fi,gi,"everyone","block.break","deny");
+        check(!individuals.decision(fi,ci,real,"block.break",false).allowed(),"group deny beats individual global allow");
+        setRule(fi,ci,"everyone","block.break","allow");
+        check(individuals.decision(fi,ci,real,"block.break",false).allowed(),"claim allow beats group deny");
+        setRule(fi,ci,"everyone","block.break","unset");
+        check(!individuals.decision(fi,ci,real,"block.break",false).allowed(),"claim unset falls back to group");
+        setRule(fi,gi,"everyone","block.break","unset");
+        check(individuals.decision(fi,ci,real,"block.break",false).allowed(),"group unset falls back to individual global");
+        fi.rules.remove("player:"+real);
+        check(!individuals.decision(fi,ci,real,"block.break",false).allowed(),"removal revokes individual grant");
         System.out.println("PASS: "+checks+" core regression checks");
     }
 }

@@ -17,9 +17,11 @@ final class RoleJournal extends FactionPanel {
     private final List<Button> buttons=new ArrayList<>();private record Entry(String category,String node,boolean header){}
     private List<Entry> nodes=List.of();
     RoleJournal(FactionScreen parent,Row role){super("Role / "+role.title(),parent.view);this.parent=parent;this.role=role;this.ref=role.ref();this.regionPage="";this.bulkRefs=List.of();}
-    RoleJournal(FactionPanel parent,Row region,String page){super("Permissions / "+region.title(),parent.view);this.parent=parent;this.role=region;this.ref=region.ref();this.regionPage=page;this.bulkRefs=List.of();}
+    RoleJournal(FactionPanel parent,Row region,String page){super((page.equals("Individual Permissions")?"Player / ":"Permissions / ")+region.title(),parent.view);this.parent=parent;this.role=region;this.ref=region.ref();this.regionPage=page;this.bulkRefs=List.of();}
     RoleJournal(FactionScreen parent,List<Row> claims){super("Territory permissions",parent.view);this.parent=parent;this.role=new Row("selection","Selected territory","",Map.of());this.ref="selection";this.regionPage="Claims";this.bulkRefs=claims.stream().map(Row::ref).toList();}
-    private boolean regional(){return !regionPage.isEmpty();}
+    private boolean individual(){return regionPage.equals("Individual Permissions");}
+    private boolean regional(){return !regionPage.isEmpty()&&!individual();}
+    private String rowPage(){return individual()?regionPage:regional()?regionPage:"Roles";}
     private boolean multi(){return !bulkRefs.isEmpty();}
     private String scopeKey(){return regional()?role.data().getOrDefault("scope",""):"faction";}
     private String priorityValue(){if(!multi())return role.data().getOrDefault("priority","40");var values=view.rows("Claims").stream().filter(c->bulkRefs.contains(c.ref())).map(c->c.data().getOrDefault("priority","60")).distinct().toList();return values.size()==1?values.getFirst():"";}
@@ -31,12 +33,12 @@ final class RoleJournal extends FactionPanel {
         parent.view=nextView;
         if(!nextView.member()||!nextView.can("permission.view")){minecraft.setScreen(parent);return;}
         if(!multi()&&(regional()||!universal())){
-            var found=nextView.rows(regional()?regionPage:"Roles").stream().filter(r->r.ref().equals(ref)).findFirst();
+            var found=nextView.rows(rowPage()).stream().filter(r->r.ref().equals(ref)).findFirst();
             if(found.isEmpty()){minecraft.setScreen(parent);return;}role=found.get();
         }
         super.update(nextView);
     }
-    private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):regional()?List.copyOf(State.TERRITORY):view.personalNodes().stream().filter(n->!(ref.equals("everyone")||ref.equals("outsiders"))||!State.adminPattern(n)).toList();}
+    private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):regional()||individual()?List.copyOf(State.TERRITORY):view.personalNodes().stream().filter(n->!(ref.equals("everyone")||ref.equals("outsiders"))||!State.adminPattern(n)).toList();}
     private boolean admin(String node){return State.adminPattern(node);}
     @Override protected void init(){
         resetLayout();
@@ -47,9 +49,11 @@ final class RoleJournal extends FactionPanel {
         int y=journalHeight()-53;
         scrollList(x,73,w,rows*ROW,rows,()->nodes.size(),()->offset,v->{offset=v;refreshRows();});
         button(x2,y,w2,ROW_H,"Back",true,this::onClose);
-        if(regional()){
-            button(x2,65,w2,ROW_H,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",priorityValue(),3,p->{if(multi())bulk("priority",bulkRefs,p,"","","");else send("f "+(regionPage.equals("Groups")?"group":"claim")+" priority "+q(ref)+" "+q(p));}));
-            button(x2,65+ROW,w2,ROW_H,mechanics?"Player permissions":"Universal mechanics",view.can("permission.view"),()->{mechanics=!mechanics;offset=0;query="";expanded.clear();rebuildWidgets();});
+        if(individual()){
+            button(x2,65,w2,ROW_H,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",priorityValue(),3,p->send("f individual priority "+q(ref)+" "+q(p))));
+            button(x2,65+ROW,w2,ROW_H,"Remove player permissions",view.isOwner(),()->{send("f individual remove "+q(ref));onClose();});
+        }else if(regional()){
+            button(x2,65,w2,ROW_H,mechanics?"Player permissions":"Universal mechanics",view.can("permission.view"),()->{mechanics=!mechanics;offset=0;query="";expanded.clear();rebuildWidgets();});
         }else if(!universal()){
             button(x2,65,w2,ROW_H,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
             if(!builtin()){
@@ -66,7 +70,7 @@ final class RoleJournal extends FactionPanel {
             String data=view.settings().getOrDefault("universalStates","");var sorted=new ArrayList<>(new TreeSet<>(catalog));if(data.length()!=sorted.size())return "Unknown";
             for(int i=0;i<sorted.size();i++)if(State.matches(node,sorted.get(i)))states.add(switch(data.charAt(i)){case 'a'->"allow";case 'd'->"deny";case 'u'->"unset";default->"unknown";});
         }else{
-            List<Row> targets=multi()?view.rows("Claims").stream().filter(c->bulkRefs.contains(c.ref())).toList():view.rows(regional()?regionPage:"Roles").stream().filter(c->c.ref().equals(ref)).toList();
+            List<Row> targets=multi()?view.rows("Claims").stream().filter(c->bulkRefs.contains(c.ref())).toList():view.rows(rowPage()).stream().filter(c->c.ref().equals(ref)).toList();
             if(targets.isEmpty()||multi()&&targets.size()!=bulkRefs.size())return "Unknown";
             var sorted=new ArrayList<>(new TreeSet<>(catalog));String key=universal()?"mechanicStates":"permissionStates";
             for(var target:targets){String data=target.data().getOrDefault(key,"");if(data.length()!=sorted.size())return "Unknown";
@@ -129,8 +133,8 @@ final class RoleJournal extends FactionPanel {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);int x=bookMiddle()+10,w=journalWidth()-x-20;
-        text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,regional()?"Priority: "+(priorityValue().isBlank()?"Mixed":priorityValue()):role.subtitle(),x,49,w,MUTED);
-        if(!regional()&&!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
+        text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,regional()?(regionPage.equals("Claims")?"Overrides group and global":"Overrides global"):role.subtitle(),x,49,w,MUTED);
+        if(!regional()&&!individual()&&!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
         
         if(nodes.isEmpty())text(g,"No visible permissions",20,77,(journalWidth()-50)/2,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);

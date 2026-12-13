@@ -35,7 +35,7 @@ public final class State {
     private void unindexClaim(Claim c){var set=claimsByFaction.get(c.faction);if(set!=null){set.remove(c);if(set.isEmpty())claimsByFaction.remove(c.faction);}sortedClaims.remove(c.faction);}
     public int claimCount(Faction f){var set=claimsByFaction.get(f.id);return set==null?0:set.size();}
     public static class Rules { public Map<String,Rule> rules=new LinkedHashMap<>(); }
-    public static class Rule { public Integer priority; public Map<String,String> nodes=new TreeMap<>(); }
+    public static class Rule { public Integer priority; public String displayName; public Map<String,String> nodes=new TreeMap<>(); }
     public static class Rank { public String id=State.id(), name; public int priority=40; public Set<String> automaticFactions=new LinkedHashSet<>(); public Rank(){} public Rank(String n){name=n;} }
     public static class Faction extends Rules {
         public String id=State.id(),name,owner,description="",tag="",color="white",recruitment="invite",visibility="public",motd="",defaultRank;
@@ -170,6 +170,37 @@ public final class State {
         return removeFootprint(dim,x,y,z).isEmpty()?null:c;
     }
     public void log(String f,String actor,String category,String msg){audit.add(new Audit(System.currentTimeMillis(),f,actor,category,msg));if(audit.size()>10000)audit.subList(0,1000).clear();}
+    public static boolean individualSubject(String subject){return subject!=null&&(subject.startsWith("player:")||subject.startsWith("playername:"));}
+    public static String individualName(String name){
+        require(name!=null&&name.matches("[A-Za-z0-9_]{3,16}"),"Use a Minecraft username (3–16 letters, digits or underscores).");
+        return name;
+    }
+    public static Rule individualRule(Faction f,String subject){
+        require(individualSubject(subject)&&f.rules.containsKey(subject),"Individual permission entry not found.");
+        return f.rules.get(subject);
+    }
+    public String individualLabel(String subject,Rule rule){
+        return subject.startsWith("playername:")?Objects.toString(rule.displayName,subject.substring(11)):playerName(subject.substring(7));
+    }
+    /** Unknown/offline names are reservations; no invented UUID or external account lookup. */
+    public String addIndividual(Faction f,String name,String onlineId,int priority){
+        individualName(name);require(priority>=0&&priority<=100,"Priority must be 0–100.");
+        String pending="playername:"+key(name),subject=onlineId==null?pending:"player:"+onlineId;
+        require(!f.rules.containsKey(pending)&&!f.rules.containsKey(subject),"An individual permission entry already exists.");
+        for(var entry:f.rules.entrySet())if(individualSubject(entry.getKey())&&individualLabel(entry.getKey(),entry.getValue()).equalsIgnoreCase(name))throw fail("An individual permission entry already exists.");
+        require(f.rules.keySet().stream().filter(State::individualSubject).count()<128,"Maximum 128 individual permission entries per faction.");
+        Rule rule=new Rule();rule.priority=priority;rule.displayName=name;f.rules.put(subject,rule);return subject;
+    }
+    /** Bind a reservation to the actual UUID at login, never by a guessed/offline UUID. */
+    public int bindIndividuals(String playerId,String actualName){
+        String pending="playername:"+key(actualName),bound="player:"+playerId;int changed=0;
+        for(Faction f:factions.values()){
+            Rule rule=f.rules.remove(pending);if(rule==null)continue;
+            // Preserve an already configured UUID entry if a rename produces a collision.
+            f.rules.putIfAbsent(bound,rule);changed++;
+        }
+        return changed;
+    }
     public String playerName(String p){return players.getOrDefault(p,p);}
     public String player(String n){if(players.containsKey(n))return n;return players.entrySet().stream().filter(e->e.getValue().equalsIgnoreCase(n)).map(Map.Entry::getKey).findFirst().orElseThrow(()->fail("Unknown player (must have joined server): "+n));}
     /** Map authorization is independent of faction directory visibility. */
@@ -187,14 +218,14 @@ public final class State {
     public static void validateNode(String n){require(ALL.stream().anyMatch(x->matches(n,x)),"Unknown permission node: "+n);}
     public static boolean adminPattern(String n){return ADMIN.stream().anyMatch(x->matches(n,x));}
     public static boolean internal(String s){return s.equals("members")||s.startsWith("rank:");}
-    public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(s.startsWith("player:"))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return f.builtinPriority(s);}
+    public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(individualSubject(s))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return f.builtinPriority(s);}
     public static int permissionPriority(Faction f,Rules scope,String subject,Rule rule){
         // New territorial permissions use one priority for the entire region.
         if(subject.equals("everyone")){
             if(scope instanceof Claim c)return c.priority;
             if(scope instanceof Group g)return g.priority;
         }
-        // Legacy targeted regional rules retain their subject and old precedence.
+        // Legacy targeted regional rules retain their subject and priority within their own scope.
         if(scope==f&&(subject.startsWith("rank:")||Set.of("everyone","members","outsiders").contains(subject)))return defaultPriority(f,subject);
         return rule==null||rule.priority==null?defaultPriority(f,subject):rule.priority;
     }
@@ -272,5 +303,5 @@ public final class State {
         for(int i=0;i<scopes.length;i++){Rules scope=scopes[i];if(scope==null)continue;for(String subject:subjects){Rule rule=scope.rules.get(subject);if(rule==null)continue;int priority=permissionPriority(f,scope,subject,rule);String exact=rule.nodes.get(n);String v=exact;if(v==null)continue;Candidate a=new Candidate((i==0?"faction":i==1?"group":"claim")+"/"+subject,priority,i,exact==null?0:1,v.equals("allow"));if(explain)trace.add(a.source+" priority="+priority+" "+v+(exact==null?" (wildcard)":""));if(best==null||compare(a,best)>0)best=a;}}
         return new Decision(best!=null&&best.allowed,best==null?"Default deny":best.source,trace);
     }
-    static int compare(Candidate a,Candidate b){int x=Integer.compare(a.priority,b.priority);if(x==0)x=Integer.compare(a.scope,b.scope);if(x==0)x=Integer.compare(a.specificity,b.specificity);if(x==0)x=Boolean.compare(!a.allowed,!b.allowed);return x;}
+    static int compare(Candidate a,Candidate b){int x=Integer.compare(a.scope,b.scope);if(x==0)x=Integer.compare(a.priority,b.priority);if(x==0)x=Integer.compare(a.specificity,b.specificity);if(x==0)x=Boolean.compare(!a.allowed,!b.allowed);return x;}
 }

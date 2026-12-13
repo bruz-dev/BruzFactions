@@ -96,6 +96,7 @@ public final class GuiNetwork {
             case "everyone","members","outsiders"->parts[0];
             case "rank"->"role "+quote(f.ranks.get(parts[1]).name);
             case "player"->"player "+quote(st.playerName(parts[1]));
+            case "playername"->"individual "+quote(key);
             case "faction"->"faction "+quote(st.factions.get(parts[1]).name);
             case "foreignrank"->"faction "+quote(st.factions.get(parts[1]).name)+" role "+quote(st.factions.get(parts[1]).ranks.get(parts[2]).name);
             default->null;
@@ -132,6 +133,17 @@ public final class GuiNetwork {
         members.sort(Comparator.comparing((Row row)->!"true".equals(row.data().get("online"))).thenComparing(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed()).thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
         settings.put("online",Long.toString(members.stream().filter(row->row.data().get("online").equals("true")).count()));
         pages.put("Members",List.copyOf(members.subList(0,Math.min(512,members.size()))));
+        if(caps.contains("permission.view")){
+            var individuals=new ArrayList<Row>();
+            for(var entry:f.rules.entrySet())if(State.individualSubject(entry.getKey())){
+                String subject=entry.getKey();var rule=entry.getValue();String name=st.individualLabel(subject,rule);
+                boolean pending=subject.startsWith("playername:");
+                int priority=State.permissionPriority(f,f,subject,rule);
+                individuals.add(row(subject,name,"Priority "+priority+(pending?" | Awaiting login":""),"priority",Integer.toString(priority),"subject","individual "+quote(subject),"permissionStates",permissionStates(f,subject,State.ALL),"pending",Boolean.toString(pending)));
+            }
+            individuals.sort(Comparator.comparing(Row::title,String.CASE_INSENSITIVE_ORDER).thenComparing(Row::ref));
+            pages.put("Individual Permissions",limited(individuals));truncated|=individuals.size()>LIMIT;
+        }
         var ranks=new ArrayList<Row>();
         for(String builtin:List.of("everyone","members","outsiders")){
             int count=builtin.equals("everyone")?st.players.size():builtin.equals("members")?f.members.size():Math.max(0,st.players.size()-f.members.size());

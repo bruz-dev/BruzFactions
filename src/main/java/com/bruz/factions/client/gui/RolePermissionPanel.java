@@ -29,13 +29,16 @@ final class RolePermissionPanel extends FactionPanel {
     @Override int journalHeight(){return Math.min(144,height-8);}
     private boolean multi(){return !claims.isEmpty();}
     private boolean universal(){return "universal".equals(subject);}
-    @Override void refresh(){if(multi()){super.refresh();return;}var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scope);}
+    private boolean individual(){return subject.startsWith("individual ");}
+    private String subjectPage(){return individual()?"Individual Permissions":"Roles";}
+    @Override void refresh(){if(multi()||individual()){super.refresh();return;}var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scope);}
     @Override void update(GuiView next){parent.view=next;if(!next.member()||!next.can("permission.view")){minecraft.setScreen(parent);return;}expanded=false;super.update(next);}
     private boolean loaded(){
+        if(individual())return view.rows(subjectPage()).stream().anyMatch(r->subject.equals(r.data().get("subject"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
         if(multi()||scope.equals(view.settings().get("policyScope")))return true;
         if(scope.equals("faction")){
             if(universal())return view.settings().containsKey("universalStates");
-            return view.rows("Roles").stream().anyMatch(r->subject.equals(r.data().get("subject"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
+            return view.rows(subjectPage()).stream().anyMatch(r->subject.equals(r.data().get("subject"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
         }
         return (universal()||subject.equals("everyone"))&&view.rows(scope.startsWith("group ")?"Groups":"Claims").stream().anyMatch(r->scope.equals(r.data().get("scope"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
     }
@@ -68,7 +71,7 @@ final class RolePermissionPanel extends FactionPanel {
             if(row.isPresent()&&!row.get().data().getOrDefault("permissionStates","").isEmpty())return regionState(List.of(row.get()));
         }
         if(scope.equals("faction")&&!universal()){
-            var role=view.rows("Roles").stream().filter(r->subject.equals(r.data().get("subject"))).findFirst();
+            var role=view.rows(subjectPage()).stream().filter(r->subject.equals(r.data().get("subject"))).findFirst();
             if(role.isPresent()&&!role.get().data().getOrDefault("permissionStates","").isEmpty()){
                 var values=State.ALL.stream().filter(n->State.matches(node,n)).map(n->encodedState(role.get(),State.ALL,"permissionStates",n)).distinct().toList();
                 return values.size()==1?values.getFirst():"Mixed";
@@ -87,6 +90,7 @@ final class RolePermissionPanel extends FactionPanel {
     private void apply(String value){
         expanded=false;
         if(multi())bulk("permission",claims,"",subject,node,value);
+        else if(individual())send("f individual set "+subject.substring("individual ".length())+" "+q(node)+" "+value);
         else send("f perm set "+scope+" "+subject+" "+q(node)+" "+value);
         rebuildWidgets();
     }

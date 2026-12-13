@@ -77,6 +77,11 @@ final class FactionScreen extends FactionPanel {
         String action=switch(page){case "Members"->"Invite member";case "Roles"->"Create role";case "Directory"->"Create faction";case "Locations"->"Create location";default->"";};
         boolean enabled=switch(page){case "Members"->view.can("member.invite");case "Roles"->view.isOwner();case "Directory"->!view.member();case "Locations"->view.can("location.create");default->true;};
         if(!action.isEmpty())button(x2,51,rightW,20,action,enabled,this::primary);
+        if(page.equals("Members"))button(x2,51+ROW,rightW,20,"Individual Permissions",view.can("permission.view"),()->navigate("Individual Permissions"));
+        if(page.equals("Individual Permissions")){
+            button(x2,51,rightW,20,"Add player",view.isOwner(),()->prompt("Player name","",16,name->prompt("Priority (0-100)","50",3,priority->send("f individual add "+q(name)+" "+q(priority)))));
+            button(x2,journalHeight()-53,rightW,ROW_H,"Back",true,()->navigate("Members"));
+        }
         search.setResponder(v->{query=v;offset=0;updateRows();});updateRows();
     }
     private void updateRows(){
@@ -87,6 +92,7 @@ final class FactionScreen extends FactionPanel {
     private void openRow(int index){
         if(offset+index>=filtered.size())return;Row r=filtered.get(offset+index);
         if(page.equals("Roles"))minecraft.setScreen(new RoleJournal(this,r));
+        else if(page.equals("Individual Permissions"))minecraft.setScreen(new RoleJournal(this,r,"Individual Permissions"));
         else minecraft.setScreen(new DetailPanel(this,page,r));
     }
     private void primary(){
