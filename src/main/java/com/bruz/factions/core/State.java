@@ -8,7 +8,7 @@ public final class State {
     public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate entity:interact,damage,mount,leash item:use,pickup,drop machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral transport:operate,configure,dock fluid:place,pickup explosive:place,ignite map:view waystone:use,arrive,configure");
     /** Actorless rules are never evaluated through player/rank permissions. */
     public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland blast:resistance");
-    public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban rank:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
+    public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban role:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
     private static final Map<String,String> UNIVERSAL_WILDCARDS=new HashMap<>();
     public static final Set<String> ALL = new TreeSet<>();
     static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); for(String n:UNIVERSAL)UNIVERSAL_WILDCARDS.put(n,n.substring(0,n.indexOf('.'))+".*"); }
@@ -38,7 +38,7 @@ public final class State {
         public Map<String,Rank> ranks=new LinkedHashMap<>();
         public Map<String,Group> groups=new LinkedHashMap<>();
         public Map<String,Location> locations=new LinkedHashMap<>();
-        public Rank rank(String n){return find(ranks.values(),r->r.name.equalsIgnoreCase(n),"Unknown rank: "+n);}
+        public Rank rank(String n){return find(ranks.values(),r->r.name.equalsIgnoreCase(n),"Unknown role: "+n);}
         public Group group(String n){return find(groups.values(),g->g.name.equalsIgnoreCase(n),"Unknown group: "+n);}
         public Location location(String n){return find(locations.values(),g->g.name.equalsIgnoreCase(n),"Unknown location: "+n);}
         public Set<String> roles(String p){return members.getOrDefault(p,Set.of());}
@@ -56,6 +56,7 @@ public final class State {
         for(var e:scope.rules.entrySet()){
             Set<String> catalog=e.getKey().equals("universal")?UNIVERSAL:ALL;
             var nodes=e.getValue().nodes;
+            for(var old:new ArrayList<>(nodes.entrySet()))if(old.getKey().startsWith("rank.")){nodes.putIfAbsent("role."+old.getKey().substring(5),old.getValue());nodes.remove(old.getKey());}
             for(var rule:new ArrayList<>(nodes.entrySet()))if(rule.getKey().endsWith(".*")){
                 for(String n:catalog)if(matches(rule.getKey(),n))nodes.putIfAbsent(n,rule.getValue());
                 nodes.remove(rule.getKey());
