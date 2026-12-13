@@ -26,3 +26,6 @@ tasks.register('outlineTest', JavaExec) {
     jvmArgs '-Djava.awt.headless=true'
 }
 check.dependsOn outlineTest
+
+repositories { maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } } }
+dependencies { compileOnly('maven.modrinth:gu7yAYhd:puxJkazX') { transitive = false } }
