@@ -18,7 +18,7 @@ abstract class FactionPanel extends Screen {
     void update(GuiView next){view=next;rebuildWidgets();}
     int accent(){var format=ChatFormatting.getByName(view.color());Integer rgb=format==null?null:format.getColor();return 0xFF000000|(rgb==null?0x80B8C9:rgb);}
     void text(GuiGraphics g,String s,int x,int y,int w,int color){g.drawString(font,font.plainSubstrByWidth(s==null?"":s,Math.max(0,w)),x,y,color,false);}
-    void frame(GuiGraphics g){g.fill(0,0,width,height,BG);g.fill(0,0,width,29,PANEL);g.fill(0,28,width,29,accent());g.fill(0,height-20,width,height,PANEL);text(g,"BRUZ / "+getTitle().getString(),9,10,width-18,TEXT);text(g,feedback.isEmpty()?"Esc to return  |  Changes are validated by the server":feedback,8,height-14,width-16,MUTED);}
+    void frame(GuiGraphics g){g.fill(0,0,width,height,BG);g.fill(0,0,width,29,PANEL);g.fill(0,28,width,29,accent());g.fill(0,height-20,width,height,PANEL);text(g,"BRUZ / "+getTitle().getString(),9,10,width-86,TEXT);text(g,feedback.isEmpty()?"Esc to return  |  Changes are validated by the server":feedback,8,height-14,width-16,MUTED);}
     Button button(int x,int y,int w,int h,String title,boolean enabled,Runnable action){
         Button b=Button.builder(Component.literal(font.plainSubstrByWidth(title,Math.max(1,w-8))),v->action.run()).bounds(x,y,Math.max(1,w),h).build();
         b.active=enabled;b.setTooltip(Tooltip.create(Component.literal(title)));addRenderableWidget(b);return b;
