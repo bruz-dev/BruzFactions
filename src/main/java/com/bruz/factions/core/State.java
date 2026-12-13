@@ -180,7 +180,7 @@ public final class State {
         return f.rules.get(subject);
     }
     public String individualLabel(String subject,Rule rule){
-        return subject.startsWith("playername:")?Objects.toString(rule.displayName,subject.substring(11)):playerName(subject.substring(7));
+        return subject.startsWith("playername:")?Objects.toString(rule.displayName,subject.substring(11)):players.getOrDefault(subject.substring(7),Objects.toString(rule.displayName,subject.substring(7)));
     }
     /** Unknown/offline names are reservations; no invented UUID or external account lookup. */
     public String addIndividual(Faction f,String name,String onlineId,int priority){

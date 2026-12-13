@@ -59,3 +59,9 @@ The default for environment.tnt and blast.resistance is allow; all other univers
 All of these game hooks are source-level implementations; full NeoForge build and runtime tests remain outstanding.
 
 Baseline permissions are materialized for Everyone (territorial nodes), Members (territorial and administrative nodes), and faction Universal mechanics. One-time migration fills missing values without overwriting explicit allow/deny; custom roles and territories inherit on unset. This does not add enforcement hooks for previously reserved or partially integrated nodes.
+
+### Player-specific rules and scope precedence
+
+An applicable explicit chunk rule wins over any group rule; an applicable group rule wins over all global role, individual and faction rules. Unset falls through to the next scope. Within one scope, higher priority wins, then specificity, then deny on a tie. Owner bypass, operator bypass and faction-only administrative restrictions are unchanged. Universal mechanics retain their existing nearest-scope inheritance.
+
+Individual player rules are territorial only. Offline reservations match the first subsequent login using that username (case-insensitive), then bind to that login's UUID. No account lookup or guessed offline UUID is used. A previously bound rule stays with its UUID after a rename. If a reservation collides with an existing UUID entry, the existing entry wins and the reservation is removed. Use an authenticated online-mode server to protect identity; offline-mode usernames are not independently verified.

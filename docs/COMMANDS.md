@@ -211,3 +211,7 @@ Admin scopes: `faction <faction>`, `group <faction> <group>`, `claim <claim>`. `
 `bruzfactions:large_claimblock` claims a 5×5 chunk square centered on its placement chunk, consuming 25 claim-limit slots. Placement fails atomically on overlap, insufficient capacity or crossing the world border. Any part resolves to the same physical anchor for unclaim, repair and transfer; the entire footprint is removed/transferred together. Individual chunk names, priorities and group membership remain independently editable.
 
 Faction names permit internal ASCII spaces (1–32 characters), but no leading/trailing spaces. Quote names in commands, e.g. `/f create "Iron Works"`, `/f join "Iron Works"`. Announcements are removed; ordinary CLI faction chat and MOTD remain. Baseline Everyone/Members/Universal unset restores the built-in default.
+
+## Individual permissions
+
+`/f individual list`, `/f individual add <player> <priority>`, `/f individual priority <entry> <priority>`, `/f individual set <entry> <node> <allow|deny|unset>`, `/f individual remove <entry>`; use the quoted entry identifier from list. Usernames need not be in the player database. Edits are owner-only and limited to territorial nodes. Offline reservations bind on login; online accounts bind immediately. The cap is 128 new entries per faction. Regional scopes override all global numeric priorities; numeric regional priorities remain meaningful only for conflicts in the same scope.

@@ -170,6 +170,14 @@ public final class CoreTest {
         check(individuals.decision(fi,ci,real,"block.break",false).allowed(),"group unset falls back to individual global");
         fi.rules.remove("player:"+real);
         check(!individuals.decision(fi,ci,real,"block.break",false).allowed(),"removal revokes individual grant");
+        String onlineId=id();String immediate=individuals.addIndividual(fi,"OnlinePlayer",onlineId,90);
+        check(immediate.equals("player:"+onlineId),"online entry binds immediately");
+        setRule(fi,fi,immediate,"block.place","allow");
+        check(individuals.decision(fi,null,onlineId,"block.place",false).allowed(),"online grant");
+        setRule(fi,fi,"everyone","block.place","deny");individualRule(fi,immediate).priority=0;
+        check(!individuals.decision(fi,null,onlineId,"block.place",false).allowed(),"global same-priority deny wins");
+        individualRule(fi,immediate).priority=1;
+        check(individuals.decision(fi,null,onlineId,"block.place",false).allowed(),"higher global individual priority wins");
         System.out.println("PASS: "+checks+" core regression checks");
     }
 }

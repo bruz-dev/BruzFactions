@@ -32,7 +32,7 @@ final class RolePermissionPanel extends FactionPanel {
     private boolean individual(){return subject.startsWith("individual ");}
     private String subjectPage(){return individual()?"Individual Permissions":"Roles";}
     @Override void refresh(){if(multi()||individual()){super.refresh();return;}var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scope);}
-    @Override void update(GuiView next){parent.view=next;if(!next.member()||!next.can("permission.view")){minecraft.setScreen(parent);return;}expanded=false;super.update(next);}
+    @Override void update(GuiView next){parent.view=next;if(!next.member()||!next.can("permission.view")){minecraft.setScreen(parent);return;}if(individual()&&next.rows(subjectPage()).stream().noneMatch(r->subject.equals(r.data().get("subject")))){minecraft.setScreen(parent);parent.update(next);return;}expanded=false;super.update(next);}
     private boolean loaded(){
         if(individual())return view.rows(subjectPage()).stream().anyMatch(r->subject.equals(r.data().get("subject"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
         if(multi()||scope.equals(view.settings().get("policyScope")))return true;
