@@ -18,3 +18,11 @@ check.dependsOn coreTest
 
 repositories { mavenCentral(); maven { url = 'https://maven.blamejared.com' } }
 dependencies { compileOnly 'info.journeymap:journeymap-api-neoforge:2.0.0-1.21.1' }
+
+tasks.register('outlineTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bruz.factions.core.OutlineTest'
+    jvmArgs '-Djava.awt.headless=true'
+}
+check.dependsOn outlineTest
