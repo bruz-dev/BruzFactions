@@ -32,10 +32,14 @@ public final class BruzFactions {
     static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     public static final DeferredBlock<Block> CLAIM=BLOCKS.register("claimblock",()->new Anchor(BlockBehaviour.Properties.of().strength(3f,6f).sound(SoundType.METAL).requiresCorrectToolForDrops().lightLevel(s->8).pushReaction(PushReaction.BLOCK)));
     public static final DeferredItem<BlockItem> CLAIM_ITEM=ITEMS.registerSimpleBlockItem("claimblock",CLAIM);
+    public static final DeferredBlock<Block> LARGE_CLAIM=BLOCKS.register("large_claimblock",()->new Anchor(BlockBehaviour.Properties.of().strength(3f,6f).sound(SoundType.METAL).requiresCorrectToolForDrops().lightLevel(s->8).pushReaction(PushReaction.BLOCK)));
+    public static final DeferredItem<BlockItem> LARGE_CLAIM_ITEM=ITEMS.registerSimpleBlockItem("large_claimblock",LARGE_CLAIM);
+    public static boolean isAnchor(BlockState state){return state.is(CLAIM.get())||state.is(LARGE_CLAIM.get());}
+    public static boolean matchesAnchor(BlockState state,State.Claim c){return state.is(c.radius==2?LARGE_CLAIM.get():CLAIM.get());}
     static boolean authorizedAnchorRemoval;
     static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), debug=new HashSet<>();
     public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);modBus.addListener(GuiNetwork::register);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
-    void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS))e.accept(CLAIM_ITEM.get());}
+    void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)){e.accept(CLAIM_ITEM.get());e.accept(LARGE_CLAIM_ITEM.get());}}
     void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
     void stopping(ServerStoppingEvent e){flush();}
     void stopped(ServerStoppedEvent e){store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();FactionCommands.clear();ClaimMapBridge.clear();GuiNetwork.clear();}
@@ -69,8 +73,8 @@ public final class BruzFactions {
         if(actor instanceof net.minecraft.world.entity.Mob)return universal(l,p,"environment.mob_griefing");
         if(actor instanceof ServerPlayer sp&&sp.hasPermissions(2)&&bypass.contains(sp.getUUID()))return true;var d=state().decision(state().factions.get(c.faction),c,actor.getUUID().toString(),node,false);return d.allowed();}
     public static boolean mayDestroy(Entity actor,Level l,BlockPos p){
-        var c=claim(l,p);if(c==null)return true;if(authorizedAnchorRemoval&&l.getBlockState(p).is(CLAIM.get()))return true;
-        if(l.getBlockState(p).is(CLAIM.get()))return TurtlePolicy.current()==null&&!(actor instanceof net.neoforged.neoforge.common.util.FakePlayer)&&actor instanceof ServerPlayer sp&&(sp.hasPermissions(2)&&bypass.contains(sp.getUUID())||state().decision(state().factions.get(c.faction),null,sp.getUUID().toString(),"claim.remove",false).allowed());
+        var c=claim(l,p);if(c==null)return true;if(authorizedAnchorRemoval&&isAnchor(l.getBlockState(p)))return true;
+        if(isAnchor(l.getBlockState(p)))return TurtlePolicy.current()==null&&!(actor instanceof net.neoforged.neoforge.common.util.FakePlayer)&&actor instanceof ServerPlayer sp&&(sp.hasPermissions(2)&&bypass.contains(sp.getUUID())||state().decision(state().factions.get(c.faction),null,sp.getUUID().toString(),"claim.remove",false).allowed());
         if(TurtlePolicy.current()!=null)return TurtlePolicy.permits(l,p,"block.break");
         if(actor==null||actor instanceof net.neoforged.neoforge.common.util.FakePlayer)return universal(l,p,"automation.break");
         if(!(actor instanceof Player))return universal(l,p,"environment.mob_griefing");

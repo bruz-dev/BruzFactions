@@ -61,7 +61,7 @@ abstract class FactionPanel extends Screen {
         Component title=heading(value);
         int tw=font.width(title);if(tw<=0||w<=0)return;
         float scale=Math.min(maxScale,(float)w/tw);
-        g.pose().pushPose();g.pose().translate(x+(w-tw*scale)/2f,y,0);g.pose().scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(scale,scale,1);
         g.drawString(font,title,0,0,color,false);g.pose().popPose();
     }
     private void drawControls(GuiGraphics g){
@@ -206,18 +206,21 @@ abstract class FactionPanel extends Screen {
         Button b=button(x,y,w,h,title,enabled,action);((FlatButton)b).center=true;return b;
     }
     static void categoryButton(Button b,boolean category){((FlatButton)b).category=category;}
+    static void permissionState(Button b,String state){((FlatButton)b).trailing=state;}
     static void selectedButton(Button b,boolean selected){((FlatButton)b).selected=selected;}
     /** Journal widgets retain vanilla keyboard and narration behaviour. */
     static final class FlatButton extends Button {
         private final int accent;
         private boolean card,center,category,selected;
+        private String trailing="";
         FlatButton(int x,int y,int w,int h,Component label,OnPress action,int accent){super(x,y,w,h,label,action,DEFAULT_NARRATION);this.accent=accent;}
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float partial){
             int x=getX(),y=getY(),w=getWidth(),h=getHeight();
             boolean hover=active&&isHoveredOrFocused();
             var font=net.minecraft.client.Minecraft.getInstance().font;
             String[] lines=getMessage().getString().split("\\n",2);
-            String label=fit(font,lines[0],Math.max(0,w-10));
+            int reserve=trailing.isEmpty()?0:font.width(trailing)+8;
+            String label=fit(font,lines[0],Math.max(0,w-10-reserve));
             boolean danger=lines[0].matches("(?i)^(delete|disband|unclaim|kick|ban|leave|transfer|revoke).*");
             int ink=active?(danger?0xFFF09891:GOLD):0xFF9C846B;
             if(lines[0].contains(" | ALLOW")||lines[0].equalsIgnoreCase("allow"))ink=active?0xFF9DD2A0:0xFF9C846B;
@@ -227,6 +230,7 @@ abstract class FactionPanel extends Screen {
             if(isFocused())g.fill(x,y+h-1,x+w,y+h,0xFFAD793F);
             int ty=lines.length>1&&h>=24?y+5:y+(h-8)/2,tx=center?x+(w-font.width(label))/2:x+5;
             g.drawString(font,label,tx,ty,ink,false);
+            if(!trailing.isEmpty())g.drawString(font,trailing,x+w-5-font.width(trailing),ty,trailing.equalsIgnoreCase("allow")?0xFF9DD2A0:trailing.equalsIgnoreCase("deny")?0xFFF09891:MUTED,false);
             if(active&&!card&&!label.isEmpty())g.fill(tx,ty+9,tx+font.width(label),ty+10,ink);
             if(lines.length>1&&h>=24)g.drawString(font,fit(font,lines[1],Math.max(0,w-10)),x+5,y+17,MUTED,false);
 

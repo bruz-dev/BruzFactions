@@ -34,7 +34,7 @@ final class FactionScreen extends FactionPanel {
     private int onlineRows(){return Math.max(1,(overviewBottom()-ROW-onlineStart()-2)/onlineStep());}
     private record TreeLine(Row row,String group,boolean header){}
     FactionScreen(GuiView view){super("Faction journal",view);if(!view.member())page="Directory";}
-    @Override int bookLeft(){return 67;}
+    @Override int bookLeft(){return 76;}
     @Override boolean spread(){return true;}
     private String factionId(){return view.settings().getOrDefault("factionId","");}
     void navigate(String target){page=target;query="";offset=0;rebuildWidgets();}
@@ -49,8 +49,8 @@ final class FactionScreen extends FactionPanel {
         items.clear();right=bookRight();half=bookMiddle();x1=bookLeft()+15;x2=half+10;leftW=half-x1-8;rightW=right-x2-13;
         var tabs=view.member()?TABS:List.of("Directory");
         int step=Math.min(25,Math.max(12,(journalHeight()-83)/tabs.size()));
-        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(2,35+i*step,bookLeft()-4,step-2,tab,page.equals(tab),()->navigate(tab));}
-        bookmark(2,journalHeight()-49,bookLeft()-4,18,"Refresh",false,this::refresh);
+        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(2,35+i*step,bookLeft()-3,step-2,tab,page.equals(tab),()->navigate(tab));}
+        bookmark(2,journalHeight()-49,bookLeft()-3,18,"Refresh",false,this::refresh);
         switch(page){
             case "Overview"->overview();
             case "Territory"->territory();
@@ -73,7 +73,7 @@ final class FactionScreen extends FactionPanel {
     private void settings(){
         int y=51;
         button(x1,y,leftW,20,"Faction settings",true,()->minecraft.setScreen(new DetailPanel(this,"Settings",new Row("settings","Faction settings","Manage your faction",Map.of()))));
-        button(x1,y+ROW,leftW,20,"Universal policy",view.can("permission.view"),()->minecraft.setScreen(new PolicyPanel(this,"faction","Faction defaults")));
+        button(x1,y+ROW,leftW,20,"Universal mechanics",view.can("permission.view"),()->minecraft.setScreen(new RoleJournal(this,new Row("universal","Universal mechanics","Faction-wide environmental and automation rules",Map.of("subject","universal","builtin","true")))));
         button(x2,y,rightW,20,"Activity log",view.can("log.view"),()->navigate("Activity"));
     }
     private void listPage(){
@@ -84,7 +84,6 @@ final class FactionScreen extends FactionPanel {
         String action=switch(page){case "Members"->"Invite member";case "Roles"->"Create role";case "Directory"->"Create faction";case "Locations"->"Create location";default->"";};
         boolean enabled=switch(page){case "Members"->view.can("member.invite");case "Roles"->view.isOwner();case "Directory"->!view.member();case "Locations"->view.can("location.create");default->true;};
         if(!action.isEmpty())button(x2,51,rightW,20,action,enabled,this::primary);
-        if(page.equals("Roles"))button(x2,51+ROW,rightW,ROW_H,"Universal settings",view.can("permission.view"),()->minecraft.setScreen(new RoleJournal(this,new Row("universal","Universal","Ownerless mechanics",Map.of("subject","universal","builtin","true")))));
         search.setResponder(v->{query=v;offset=0;updateRows();});updateRows();
     }
     private void updateRows(){

@@ -166,7 +166,7 @@ public final class GuiNetwork {
         for(var c:claims){
             var g=c.group==null?null:f.groups.get(c.group);
             String scope="claim "+quote(c.ref());
-            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"permissionStates",view?permissionStates(c,"everyone",State.TERRITORY):"","mechanicStates",view?permissionStates(c,"universal",State.UNIVERSAL):"","anchor",c.x+" "+c.y+" "+c.z,"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
+            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"permissionStates",view?permissionStates(c,"everyone",State.TERRITORY):"","mechanicStates",view?permissionStates(c,"universal",State.UNIVERSAL):"","anchor",c.physicalX()+" "+c.y+" "+c.physicalZ(),"radius",Integer.toString(c.radius),"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
             if(view&&claimRows.size()<=LIMIT)scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,c,g,c,scope,settings,pages,policies);
         }

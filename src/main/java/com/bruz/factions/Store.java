@@ -25,5 +25,5 @@ public final class Store {
     public List<String> backups()throws IOException{Path p=dir.resolve("backups");if(!Files.isDirectory(p))return List.of();try(var files=Files.list(p)){return files.filter(Files::isRegularFile).map(v->v.getFileName().toString()).sorted(Comparator.reverseOrder()).toList();}}
     /** Restore metadata only if anchor identities match; world blocks are never restored by this command. */
     public void restore(String n)throws IOException{if(!n.matches("[0-9]+-[a-f0-9]{8}\\.json"))throw new IOException("Invalid backup name");State next=read(dir.resolve("backups").resolve(n));if(!anchors(state).equals(anchors(next)))throw new IOException("Anchor positions differ; restore a matching full world backup offline.");backup();write(file,JSON.toJson(next));state=next;dirty=false;}
-    static Set<String> anchors(State s){Set<String> out=new HashSet<>();s.claims.values().forEach(m->m.values().forEach(c->out.add(c.dimension+":"+c.x+":"+c.y+":"+c.z)));return out;}
+    static Set<String> anchors(State s){Set<String> out=new HashSet<>();s.claims.values().forEach(m->m.values().forEach(c->out.add(c.dimension+":"+c.physicalX()+":"+c.y+":"+c.physicalZ()+":"+c.radius)));return out;}
 }

@@ -20,7 +20,7 @@ final class DetailPanel extends FactionPanel {
     private void greedy(List<Action> a,String label,boolean enabled,String command,String initial){add(a,label,enabled,()->prompt(label,initial,256,v->send(command+v.replace('\n',' ').replace('\r',' '))));}
     private void choices(List<Action> a,String label,boolean enabled,String command,List<String> values){add(a,label,enabled,()->choose(label,values,v->send(command+q(v))));}
     private List<String> names(String tab){return view.rows(tab).stream().map(Row::ref).toList();}
-    private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(page.equals("Claims")||page.equals("Groups")?new RoleJournal(this,row,page):new PolicyPanel(parent,scope,row.title())));}
+    private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(page.equals("Claims")||page.equals("Groups")?new RoleJournal(this,row,page):new RoleJournal(parent,new Row("universal","Universal mechanics","Faction-wide environmental and automation rules",Map.of("subject","universal","builtin","true")))));}
     private void destructive(List<Action> a,String label,boolean enabled,String command){add(a,label,enabled,()->send(command));}
     private List<Action> actions(){
         var a=new ArrayList<Action>();String target=q(row.ref());boolean owner=view.isOwner();
@@ -47,7 +47,7 @@ final class DetailPanel extends FactionPanel {
                 add(a,"Assign group",view.can("group.modify"),()->choose("Assign group",names("Groups"),g->send("f group add "+q(g)+" "+target)));
                 String group=row.data().getOrDefault("group","");
                 add(a,"Remove from group",view.can("group.modify")&&!group.isBlank(),()->send("f group remove "+q(group)+" "+target));
-                policy(a,row.data().get("scope"));destructive(a,"Unclaim chunk",view.can("claim.remove"),"f unclaim "+target);
+                policy(a,row.data().get("scope"));destructive(a,"2".equals(row.data().get("radius"))?"Unclaim 25 chunks":"Unclaim chunk",view.can("claim.remove"),"f unclaim "+target);
             }
             case "Groups"->{
                 edit(a,"Rename group",view.can("group.modify"),"f group rename "+target+" ",row.title(),32);

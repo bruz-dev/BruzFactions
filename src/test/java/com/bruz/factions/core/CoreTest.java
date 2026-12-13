@@ -91,6 +91,25 @@ public final class CoreTest {
         rejected(()->s.removeMember(f,a));rejected(()->s.delete(f));s.transfer(f,b);check(s.decision(f,null,b,"faction.configure",false).allowed(),"ownership transfer");s.removeMember(f,a);check(s.factionOf(a)==null,"leave index");
         check(s.removeAnchor(cl.dimension,cl.x,cl.y,cl.z)==cl,"anchor removal");check(s.claim(cl.dimension,-1,-2)==null,"release on removal");check(s.claim(nether.dimension,-1,-2)==nether,"other dimension unaffected");s.rebuild();
         check(pack(-1,0)!=pack(0,-1)&&pack(Integer.MIN_VALUE,Integer.MAX_VALUE)!=pack(Integer.MAX_VALUE,Integer.MIN_VALUE),"chunk packing");
+        State areaState=new State();String owner=id(),member=id(),guest=id();var large=areaState.create("Large",owner);areaState.join(large,member,true);
+        check(!areaState.decision(large,null,guest,"block.break",false).allowed(),"everyone cannot break");
+        check(areaState.decision(large,null,guest,"waystone.use",false).allowed(),"visitor waystone use");
+        check(areaState.decision(large,null,guest,"waystone.arrive",false).allowed(),"visitor arrival");
+        check(!areaState.decision(large,null,guest,"waystone.configure",false).allowed(),"visitor cannot configure waystone");
+        check(areaState.decision(large,null,member,"computer.program",false).allowed(),"member computer access");
+        check(areaState.decision(large,null,guest,"entity.interact",false).allowed(),"entity interaction unrestricted");
+        check(areaState.decision(large,null,guest,"item.pickup",false).allowed(),"item pickup unrestricted");
+        rejected(()->areaState.addArea(large,"overworld",-1,64,-17,2,24));
+        check(areaState.owned(large).isEmpty(),"limit failure is atomic");
+        var area=areaState.addArea(large,"overworld",-1,64,-17,2,26);
+        check(area.size()==25&&areaState.owned(large).size()==25,"large claim creates 25 chunks");
+        check(areaState.claim("overworld",-3,-4)!=null&&areaState.claim("overworld",1,0)!=null,"negative coordinate footprint");
+        rejected(()->areaState.addArea(large,"overworld",16,64,0,2,100));
+        check(areaState.owned(large).size()==25,"overlap failure is atomic");
+        areaState.rebuild();
+        check(areaState.removeFootprint("overworld",-33,64,-49).isEmpty(),"peripheral chunk is not a physical anchor");
+        check(areaState.removeFootprint("overworld",-1,64,-17).size()==25,"breaking anchor releases footprint");
+        check(areaState.owned(large).isEmpty(),"no orphan area claims");
         System.out.println("PASS: "+checks+" core regression checks");
     }
 }

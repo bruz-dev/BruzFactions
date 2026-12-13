@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "bruzfactions:claimblock"
+    "bruzfactions:claimblock",
+    "bruzfactions:large_claimblock"
   ]
 }

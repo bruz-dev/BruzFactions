@@ -47,8 +47,9 @@ public final class JournalActions {
                 case "priority"->{int priority=Integer.parseInt(r.value());require(priority>=0&&priority<=100,"Priority must be 0–100.");for(var c:claims)State.setRegionPriority(c,priority);}
                 case "unclaim"->{
                     var source=player.createCommandSourceStack();
-                    for(var c:claims){var level=FactionCommands.level(source,c);var pos=FactionCommands.anchor(c);require(level.hasChunkAt(pos)&&level.getBlockState(pos).is(BruzFactions.CLAIM.get()),"All anchors must be loaded and valid; no chunks were force-loaded.");}
-                    for(var c:claims)FactionCommands.removeClaim(source,c,false);
+                    var anchors=new ArrayList<State.Claim>();for(var c:claims)if(anchors.stream().noneMatch(c::sameAnchor))anchors.add(c);
+                    for(var c:anchors){var level=FactionCommands.level(source,c);var pos=FactionCommands.anchor(c);require(level.hasChunkAt(pos)&&BruzFactions.matchesAnchor(level.getBlockState(pos),c),"All anchors must be loaded and valid; no chunks were force-loaded.");}
+                    for(var c:anchors)FactionCommands.removeClaim(source,c,false);
                 }
             }
             BruzFactions.changed(f.id,id,"claims","Journal "+r.action()+" on "+claims.size()+" chunks");

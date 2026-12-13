@@ -36,7 +36,7 @@ final class RoleJournal extends FactionPanel {
         }
         super.update(nextView);
     }
-    private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):regional()?List.copyOf(State.TERRITORY):view.personalNodes();}
+    private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):regional()?List.copyOf(State.TERRITORY):view.personalNodes().stream().filter(n->!(ref.equals("everyone")||ref.equals("outsiders"))||!State.adminPattern(n)).toList();}
     private boolean admin(String node){return State.adminPattern(node);}
     @Override protected void init(){
         resetLayout();
@@ -58,7 +58,27 @@ final class RoleJournal extends FactionPanel {
             }
         }
         search.setResponder(v->{query=v;offset=0;refreshRows();});refreshRows();
+        if(universal()&&!regional()&&!"faction".equals(view.settings().get("policyScope"))&&!requested){requested=true;var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy faction");}
     }
+    private String currentState(String node){
+        var catalog=universal()?State.UNIVERSAL:regional()?State.TERRITORY:State.ALL;
+        var states=new HashSet<String>();
+        if(universal()&&!regional()){
+            if(!"faction".equals(view.settings().get("policyScope")))return "Loading";
+            for(var policy:view.policies().getOrDefault("faction",List.of()))if(State.matches(node,policy.node()))states.add(policy.explicit());
+        }else{
+            List<Row> targets=multi()?view.rows("Claims").stream().filter(c->bulkRefs.contains(c.ref())).toList():view.rows(regional()?regionPage:"Roles").stream().filter(c->c.ref().equals(ref)).toList();
+            if(targets.isEmpty()||multi()&&targets.size()!=bulkRefs.size())return "Unknown";
+            var sorted=new ArrayList<>(new TreeSet<>(catalog));String key=universal()?"mechanicStates":"permissionStates";
+            for(var target:targets){String data=target.data().getOrDefault(key,"");if(data.length()!=sorted.size())return "Unknown";
+                for(int i=0;i<sorted.size();i++)if(State.matches(node,sorted.get(i)))states.add(switch(data.charAt(i)){case 'a'->"allow";case 'd'->"deny";case 'u'->"unset";default->"unknown";});
+            }
+        }
+        if(states.isEmpty())return "Unknown";
+        if(states.size()>1)return "Mixed";
+        String v=states.iterator().next();return v.substring(0,1).toUpperCase(Locale.ROOT)+v.substring(1);
+    }
+    private boolean requested;
     private void refreshRows(){
         var categories=new TreeMap<String,List<String>>();
         String q=query.toLowerCase(Locale.ROOT);
@@ -76,6 +96,7 @@ final class RoleJournal extends FactionPanel {
             Button b=buttons.get(i);int n=offset+i;b.visible=n<nodes.size();b.active=b.visible&&view.can("permission.view");
             if(b.visible){Entry e=nodes.get(n);boolean open=expanded.contains(e.category)||!q.isBlank();
                 categoryButton(b,e.header);
+                permissionState(b,e.header?"":currentState(e.node));
                 String label=e.header?(open?"v  ":">  ")+e.category.toUpperCase(Locale.ROOT):"  "+(e.node.endsWith(".*")?"All "+e.category:e.node);
                 b.setMessage(Component.literal(label));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(e.header?e.category:e.node)));
             }
