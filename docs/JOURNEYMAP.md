@@ -1,33 +1,41 @@
-# JourneyMap claim management (development branch)
+# JourneyMap — passive faction territory display
 
-Requires Minecraft 1.21.1, NeoForge 21.1.268, Java 21 and JourneyMap 6.0.11 (API 2.0.0) for the intended modpack. Build this branch, not master, and install the resulting updated BruzFactions JAR and JourneyMap on the server and clients. The JourneyMap compileOnly API dependency is not the runtime mod. The prior 0.1.0-alpha source archive contains no map integration. No compiled or runtime-tested JAR is supplied.
+Requires Minecraft 1.21.1, NeoForge 21.1.268, Java 21 (including java.desktop for headless polygon geometry), and JourneyMap 6.0.11 / API 2.0.0 as targeted by this branch. Build this branch rather than master. Install the updated BruzFactions JAR and JourneyMap on server and clients. The compileOnly API dependency is not the runtime JourneyMap mod. Full dependency compilation and Minecraft runtime tests remain outstanding.
 
-## Controls
+## Display
 
-- Place a physical Claim Block in a chunk. Claims are private by default.
-- Open JourneyMap fullscreen (J by default). Shift + right-click a chunk to open the native BruzFactions editor. The ordinary empty-map right-click menu also offers Manage chunk when the click event has been delivered.
-- Rename or clear a claim name; assign/remove an existing group; choose inherit/private/shared/public; inspect; open scoped permissions; unclaim after confirmation; refresh.
-- Permission editor accepts everyone, members, outsiders, rank, player or faction, with a specific node or category wildcard. Allow, deny or unset. Server authorization is unchanged.
-- Responses appear in the editor and remain in chat. This is a command-backed editor; it does not yet prepopulate editable fields or offer a complete rank/group browser.
+- Fullscreen and minimap overlays only. No claim editing screens, mouse-click handlers, popup menu additions or custom controls.
+- Edge-adjacent visible claims of the same faction, group and dimension are merged into continuous polygons. Ungrouped claims of the same faction also merge with one another.
+- Internal borders are removed, collinear vertices simplified, gaps and enclosed holes preserved. Disconnected components and diagonal-only contacts remain separate polygons.
+- Faction/group colors and labels retained. A merged territory uses a group or faction label; a territory consisting of one named chunk uses that claim name.
+- Privacy is resolved per recipient BEFORE merging. No hidden claim contributes to geometry. Coordinates previously disclosed cannot be recalled.
+- Geometry is rebuilt on faction revision changes, reconnect, dimension transition or explicit refresh; unchanged overlays are not resent.
+
+## Management (commands only)
+
+Place a physical Claim Block to acquire territory. Use /f claim, /f group and /f perm to manage it.
+Claims are private by default.
+
+- /f map status
+- /f map show
+- /f map hide
+- /f map refresh
+- /f map visibility <private|public|shared>
+- /f map visibility group <group> <inherit|private|public|shared>
+- /f map visibility claim <claim> <inherit|private|public|shared>
 
 ## Troubleshooting
 
-1. Run /f map status. If unrecognized, the server is using an older build or master.
-2. Expected: JourneyMap server API: ready, Visible claims: at least 1 for your own claims, Overlay: enabled.
-3. Run /f map show then /f map refresh. Refresh now clears and resends all visible overlays for your player, including at normal zoom levels.
-4. In latest.log look for "BruzFactions JourneyMap server overlay API initialized" and "BruzFactions JourneyMap client editor initialized" on the corresponding sides.
-5. Check JourneyMap addon display settings, correct dimension and current faction membership.
-6. If still not working, preserve client/server logs and exact installed JAR names.
+If /f map status is unrecognized, the server is running an older build. Check for JourneyMap server API: ready, a nonzero visible claim count, and Overlay: enabled. Run /f map show and /f map refresh. Logs should contain "BruzFactions JourneyMap server overlay API initialized" and "BruzFactions JourneyMap passive display initialized". Check addon display settings and correct dimension.
 
-## Acceptance tests (not yet run in Minecraft)
+## Acceptance tests
 
-- Owner sees own chunks at normal and high zoom in fullscreen and minimap.
-- Outsider sees none until public or explicitly shared; public group override and individual private override work.
-- Switch back to private, revoke map.view or leave faction; stale overlays disappear without reconnecting.
-- Reconnect and switch dimensions; overlays resynchronize.
-- Rename from map; server updates all authorized clients; unauthorized clients cannot mutate a claim even using manually crafted commands.
-- Assign group, change visibility, edit a permission, clear a name, unclaim a loaded physical anchor; confirm no remote claiming and no chunk force loading.
-- Verify no hidden-claim coordinates are transmitted to unauthorized clients. Terrain itself and previously seen coordinates cannot be erased.
-- Confirm vanilla and modded protection independently; existing turtle and Waystone nodes are not yet fully enforced.
+- Two edge-adjacent same-group chunks appear as one rectangle with no internal seam.
+- L-shaped territory and enclosed unclaimed holes retain their exact shapes.
+- Different groups, factions, dimensions and diagonal contacts remain separate.
+- Revoking map.view or switching a claim to private removes it from the outsider's merged shape; owners still see their claims.
+- Membership changes, claim destruction, group changes, reconnect and dimension changes update the visible overlay.
+- JourneyMap has no BruzFactions editing UI or click/popup handlers.
+- Verify all above in fullscreen and minimap with two clients.
 
-Core privacy policy was tested independently in Java (46 total regression checks). Minecraft-dependent code has not been dependency-compiled or runtime-tested.
+Local Java 21 outline tests passed explicit geometry cases and 2,000 randomized grid coverage/area checks. Run gradle outlineTest (also part of check). These are geometry-only tests, not JourneyMap rendering tests. Full Minecraft integration remains unverified.
