@@ -49,7 +49,7 @@ public final class BruzFactions {
     public static float blastMultiplier(){return store==null?1:store.config.blastMultiplier;}
     public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;if((a.getX()>>4)==(b.getX()>>4)&&(a.getZ()>>4)==(b.getZ()>>4))return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
     public static boolean universal(Level l,BlockPos p,String node){
-        var c=claim(l,p);return c==null||state().universal(c,node,false).allowed();
+        var c=claim(l,p);return c==null||state().universalAllowed(c,node);
     }
     public static boolean blockAutomation(Level l,BlockPos a,BlockPos b){
         return !universal(l,a,"environment.hopper")||!universal(l,b,"environment.hopper");
