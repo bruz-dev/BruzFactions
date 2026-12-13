@@ -1,6 +1,6 @@
 # Command reference
 
-`/f`, `/faction` and `/factions` are aliases; `/fa` and `/fadmin` are operator-only. `<required>`, `[optional]`, and `a|b` denote syntax, not characters you type. Most identifiers use case-insensitive names (1–32 ASCII letters, digits, `_`, `-`). Player names resolve from the persisted list of players who have joined the server. Claim references: `here`, your faction's claim name, or a **quoted** dimension/chunk pair, e.g. `"minecraft:overworld -1 12"`. Administrative claim references use `here` or coordinates (names are faction-local). Wildcard nodes also require quotes, e.g. `"block.*"`, because of standard Brigadier string syntax. Tab completion is provided for known argument kinds; it is not permission-filtered down to every individual action. Faction management applies to your own faction unless specified.
+`/f`, `/faction` and `/factions` are aliases; `/fa` and `/fadmin` are operator-only. `<required>`, `[optional]`, and `a|b` denote syntax, not characters you type. Most identifiers use case-insensitive names (1–32 ASCII letters, digits, `_`, `-`). Player names resolve from the persisted list of players who have joined the server. Claim references: `here`, your faction's claim name (default `"minecraft:overworld/-1,12"`), or a **quoted** dimension/chunk pair, e.g. `"minecraft:overworld -1 12"`. Administrative claim references use `here` or coordinates (names are faction-local). Wildcard nodes also require quotes, e.g. `"block.*"`, because of standard Brigadier string syntax. Mode and permission suggestions are command-specific; check/explain suggest exact nodes only. Faction management applies to your own faction unless specified.
 
 ## General, settings and membership
 
@@ -40,7 +40,7 @@
 /f announce <message>
 ```
 
-`/f` shows text help until GUI support is developed. `/f map` prints a local 9×9 chunk map. Private factions are excluded from normal browsing, but physical claims remain discoverable. Colors and tags are saved settings; no scoreboard/nameplate integration is provided. `/f invite list` includes incoming and outgoing invitations. `closed` prevents even invited users from joining. Owner must transfer ownership before leaving. Disbanding requires removing all claims first. Faction communication is sent as server system messages, not signed player chat. Administrative access is based on internal faction membership rules; some sensitive actions are owner-only (see below).
+`/f` shows text help until GUI support is developed. `/f map` prints a local 9×9 chunk map. Private factions are excluded from normal browsing, but physical claims remain discoverable. Colors and tags are saved settings; no scoreboard/nameplate integration is provided. `/f invite list` includes incoming and outgoing invitations. `closed` prevents even invited users from joining. Owner must transfer ownership before leaving. Disbanding requires removing all claims first. Faction communication is sent as server system messages, not signed player chat: the faction title is faction-colored, and there is no extra [Factions] prefix. Administrative access is based on internal faction membership rules; some sensitive actions are owner-only (see below).
 
 ## Ranks
 
@@ -65,9 +65,7 @@ Rank changes are owner-only in this alpha, deliberately preventing delegated pri
 /f claim
 /f claim info [claim]
 /f claim list [page]
-/f claim name <claim> <name>
-/f claim unname <claim>
-/f claim borders [on|off]
+/f claim rename <claim> [name]
 /f claim locate <claim>
 /f claim limits
 /f unclaim [claim]
@@ -79,10 +77,9 @@ Rank changes are owner-only in this alpha, deliberately preventing delegated pri
 /f group add <group> <claim>
 /f group remove <group> <claim>
 /f group color <group> <color>
-/f group map <group>
 ```
 
-`/f claim` is informational; place a Claim Block to acquire territory. No remote claiming. Claims encompass the entire vertical chunk. A chunk can belong to one group; adding to another group moves it. Deleting a group clears assignments but does not unclaim. `locate` prints coordinates; `borders` toggles current-chunk particles. `unclaim` removes the loaded anchor (never force-loads a chunk). Operators can repair missing anchors.
+`/f claim` is informational; place a Claim Block to acquire territory. No remote claiming. Claims encompass the entire vertical chunk. A chunk can belong to one group; adding to another group moves it. Deleting a group clears assignments but does not unclaim. `locate` prints coordinates. `rename <claim>` with no name restores the default dimension/chunk name; custom names remain faction-local. `unclaim` removes the loaded anchor (never force-loads a chunk). Operators can repair missing anchors.
 
 ## Unified permissions
 
@@ -114,6 +111,33 @@ Examples:
 ```
 
 Permission modification and rank writes are owner-only in this alpha. `permission.view` may be delegated. `permission.modify`, `rank.create`, `rank.delete`, `rank.modify`, `rank.assign` exist in the node catalog but are reserved for future secure delegation; they do not bypass the owner restriction. `unset` deletes a rule. Default member territorial access is allow at priority 10; outsiders default deny. Rule order is highest priority, then scope specificity (claim > group > faction), then exact node > wildcard, then deny on tie. Default subject priority: everyone 0, members/outsiders 10, foreign faction 20, foreign rank 30, internal rank its rank priority, player 50. Administration rules only apply to internal `members` or `rank` subjects at faction scope. The owner cannot be denied by ordinary rules. `/f perm explain` prints evaluated rules, with source IDs in traces.
+
+## Universal territory policies
+
+Universal rules are evaluated without any player, owner, member or rank. They are separate from personal permissions, and the owner bypass does not apply to runtime universal checks. The nearest explicit scope wins (claim > group > faction), exact before wildcard inside that scope. No priorities or player targets.
+
+```text
+/f perm nodes universal
+/f perm info <scope> universal
+/f perm set <scope> universal <node> <allow|deny|unset>
+/f perm reset <scope> universal [node]
+/f perm check <scope> universal [node]
+/f perm explain <scope> universal <node>
+/fa perm check <admin-scope> universal [node]
+/fa perm explain <admin-scope> universal <node>
+```
+
+Example:
+```text
+/f perm set faction universal "turtle.*" deny
+/f perm set group factory universal "turtle.*" allow
+/f perm set claim here universal turtle.dig deny
+/f perm explain claim here universal turtle.dig
+/f perm set claim here universal turtle.dig unset
+/f perm set faction universal blast.resistance allow
+```
+
+Universal defaults: TNT block damage and increased blast resistance are allowed; turtles, generic automation, creeper block damage, vanilla fire spread/burning, fluid flow, piston moves, hopper transfers, mob griefing and farmland trampling are denied. The last three industrial mechanics need explicit opt-in in existing factories. Both endpoints must allow fluid/hopper transfers and piston movement. TNT and creeper settings control affected blocks, not player damage. RPG/cannon explosions are not in the environmental allow/deny category. Custom raid projectile paths are not fully integrated yet.
 
 ## Locations and auditing
 
