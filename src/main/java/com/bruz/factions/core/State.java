@@ -5,7 +5,7 @@ import java.util.function.Predicate;
 
 /** Server-thread-confined model. No Minecraft dependencies. */
 public final class State {
-    public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate entity:interact,damage,mount,leash item:use,pickup,drop machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral automation:break,place,transfer,interact transport:operate,configure,dock fluid:place,pickup,transfer explosive:place,ignite");
+    public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate entity:interact,damage,mount,leash item:use,pickup,drop machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral automation:break,place,transfer,interact,use transport:operate,configure,dock fluid:place,pickup,transfer explosive:place,ignite map:view turtle:enter,dig,place,interact,transfer waystone:use,arrive,configure");
     public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban rank:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
     public static final Set<String> ALL = new TreeSet<>();
     static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); }
@@ -28,6 +28,7 @@ public final class State {
     public static class Faction extends Rules {
         public String id=State.id(),name,owner,description="",tag="",color="white",recruitment="invite",visibility="public",motd="",defaultRank;
         public int limit=-1;
+        public String mapVisibility="private";
         public Map<String,Set<String>> members=new LinkedHashMap<>();
         public Set<String> invites=new LinkedHashSet<>(), bans=new LinkedHashSet<>();
         public Map<String,Rank> ranks=new LinkedHashMap<>();
@@ -38,8 +39,8 @@ public final class State {
         public Location location(String n){return find(locations.values(),g->g.name.equalsIgnoreCase(n),"Unknown location: "+n);}
         public Set<String> roles(String p){return members.getOrDefault(p,Set.of());}
     }
-    public static class Group extends Rules { public String id=State.id(), name,color="white"; }
-    public static class Claim extends Rules { public String faction,dimension,name="",group; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} }
+    public static class Group extends Rules { public String id=State.id(), name,color="white"; public String mapVisibility="inherit"; }
+    public static class Claim extends Rules { public String faction,dimension,name="",group; public String mapVisibility="inherit"; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} }
     public static class Location { public String id=State.id(),name,dimension,description=""; public int x,y,z; }
     public record Audit(long time,String faction,String actor,String category,String message){}
     public record Decision(boolean allowed,String source,List<String> trace){}
@@ -65,6 +66,18 @@ public final class State {
     public void log(String f,String actor,String category,String msg){audit.add(new Audit(System.currentTimeMillis(),f,actor,category,msg));if(audit.size()>10000)audit.subList(0,1000).clear();}
     public String playerName(String p){return players.getOrDefault(p,p);}
     public String player(String n){if(players.containsKey(n))return n;return players.entrySet().stream().filter(e->e.getValue().equalsIgnoreCase(n)).map(Map.Entry::getKey).findFirst().orElseThrow(()->fail("Unknown player (must have joined server): "+n));}
+    /** Map authorization is independent of faction directory visibility. */
+    public boolean mapVisible(Claim c,String player) {
+        Faction f=factions.get(c.faction);
+        if(f==null)return false;
+        if(f.members.containsKey(player))return true;
+        Group g=c.group==null?null:f.groups.get(c.group);
+        String mode=c.mapVisibility;
+        if(mode==null||mode.equals("inherit"))mode=g==null?"inherit":g.mapVisibility;
+        if(mode==null||mode.equals("inherit"))mode=f.mapVisibility;
+        if(!"public".equals(mode)&&!"shared".equals(mode))return false;
+        return "public".equals(mode)||decision(f,c,player,"map.view",false).allowed();
+    }
     public static boolean matches(String pattern,String node){return pattern.equals(node)||pattern.endsWith(".*")&&node.startsWith(pattern.substring(0,pattern.length()-1));}
     public static void validateNode(String n){require(ALL.stream().anyMatch(x->matches(n,x)),"Unknown permission node: "+n);}
     public static boolean adminPattern(String n){return ADMIN.stream().anyMatch(x->matches(n,x));}
