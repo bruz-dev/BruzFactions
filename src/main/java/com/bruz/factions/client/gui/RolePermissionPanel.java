@@ -31,7 +31,15 @@ final class RolePermissionPanel extends FactionPanel {
     private boolean universal(){return "universal".equals(subject);}
     @Override void refresh(){if(multi()){super.refresh();return;}var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scope);}
     @Override void update(GuiView next){parent.view=next;if(!next.member()||!next.can("permission.view")){minecraft.setScreen(parent);return;}expanded=false;super.update(next);}
-    private boolean loaded(){return multi()||scope.equals(view.settings().get("policyScope"));}
+    private boolean loaded(){
+        if(multi()||scope.equals(view.settings().get("policyScope")))return true;
+        if(scope.equals("faction")){
+            if(universal())return view.settings().containsKey("universalStates");
+            return view.rows("Roles").stream().anyMatch(r->subject.equals(r.data().get("subject"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
+        }
+        return (universal()||subject.equals("everyone"))&&view.rows(scope.startsWith("group ")?"Groups":"Claims").stream().anyMatch(r->scope.equals(r.data().get("scope"))&&!r.data().getOrDefault("permissionStates","").isEmpty());
+    }
+    private boolean hasBaseline(){return scope.equals("faction")&&(universal()||subject.equals("everyone")||subject.equals("members"));}
     private String explicit(String n){
         if(universal())return view.policies().getOrDefault(scope,List.of()).stream().filter(p->p.node().equals(n)).findFirst().map(GuiView.Policy::explicit).orElse("unset");
         return view.rows("Rules").stream().filter(r->subject.equals(r.data().get("subject"))&&n.equals(r.data().get("node"))).findFirst().map(r->r.data().get("state")).orElse("unset");
@@ -66,6 +74,10 @@ final class RolePermissionPanel extends FactionPanel {
                 return values.size()==1?values.getFirst():"Mixed";
             }
         }
+        if(scope.equals("faction")&&universal()){
+            String data=view.settings().getOrDefault("universalStates","");var sorted=new ArrayList<>(new TreeSet<>(State.UNIVERSAL));
+            if(data.length()==sorted.size()){var values=new HashSet<String>();for(int i=0;i<sorted.size();i++)if(State.matches(node,sorted.get(i)))values.add(switch(data.charAt(i)){case 'a'->"allow";case 'd'->"deny";case 'u'->"unset";default->"Unknown";});return values.size()==1?values.iterator().next():"Mixed";}
+        }
         if(!loaded())return "Loading";
         var states=(universal()?State.UNIVERSAL:State.ALL).stream().filter(n->State.matches(node,n)).map(this::explicit).distinct().toList();
         if(!universal()&&"true".equals(view.settings().get("policyRuleLimit"))&&(states.isEmpty()||states.contains("unset")))return "Unknown";
@@ -84,7 +96,7 @@ final class RolePermissionPanel extends FactionPanel {
         rowButton(x,36,rightW,18,titleCase(state())+(expanded?"  ^":"  v"),view.isOwner()&&loaded(),()->{expanded=!expanded;rebuildWidgets();});
         if(expanded)for(int i=0;i<3;i++){
             String value=List.of("allow","deny","unset").get(i);
-            Button b=rowButton(x,56+i*18,rightW,17,titleCase(value),view.isOwner()&&loaded(),()->apply(value));
+            Button b=rowButton(x,56+i*18,rightW,17,value.equals("unset")&&hasBaseline()?"Default":titleCase(value),view.isOwner()&&loaded(),()->apply(value));
             selectedButton(b,value.equalsIgnoreCase(state()));
         }
         if(priority!=null&&!expanded)button(20,64,x-25,16,"Subject priority",view.isOwner()&&loaded(),priority);

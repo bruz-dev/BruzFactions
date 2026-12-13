@@ -107,16 +107,15 @@ public final class State {
         if(subject.equals("universal")&&UNIVERSAL.contains(node))return universalDefault(node)?"allow":"deny";
         return null;
     }
-    private static void seedDefaults(Faction f){
-        if(f.defaultsVersion>=1)return;
+    public static void fillBaseline(Faction f){
         for(String subject:List.of("everyone","members","universal")){
             Rule rule=f.rules.computeIfAbsent(subject,k->new Rule());
             for(String node:subject.equals("universal")?UNIVERSAL:ALL){
                 String value=baseline(subject,node);if(value!=null)rule.nodes.putIfAbsent(node,value);
             }
         }
-        f.defaultsVersion=1;
     }
+    private static void seedDefaults(Faction f){if(f.defaultsVersion<1){fillBaseline(f);f.defaultsVersion=1;}}
     public static void resetRules(Faction f,Rules scope,String subject){
         scope.rules.remove(subject);
         if(scope!=f)return;
@@ -128,7 +127,7 @@ public final class State {
     public void join(Faction f,String p,boolean force){require(factionOf(p)==null,"Already in a faction.");require(force||!f.bans.contains(p),"You are banned from that faction.");require(force||f.recruitment.equals("open")||f.recruitment.equals("invite")&&f.invites.contains(p),"Recruitment is closed or invitation required.");f.invites.remove(p);f.members.put(p,new LinkedHashSet<>(Set.of(f.defaultRank)));membership.put(p,f);}
     public void removeMember(Faction f,String p){require(f.members.containsKey(p),"Not a member.");require(!f.owner.equals(p),"Transfer ownership first.");f.members.remove(p);membership.remove(p);}
     public void transfer(Faction f,String p){require(f.members.containsKey(p),"Target must be a member.");f.owner=p;}
-    public void delete(Faction f){require(owned(f).isEmpty(),"Remove all physical claims before disbanding.");factions.remove(f.id);byName.remove(key(f.name));f.members.keySet().forEach(membership::remove);sortedClaims.remove(f.id);claimsByFaction.remove(f.id);}
+    public void delete(Faction f){require(claimCount(f)==0,"Remove all physical claims before disbanding.");factions.remove(f.id);byName.remove(key(f.name));f.members.keySet().forEach(membership::remove);sortedClaims.remove(f.id);claimsByFaction.remove(f.id);}
     public static long pack(int x,int z){return (x&0xffffffffL)|((long)z<<32);}
     public Claim claim(String dim,int x,int z){var map=claims.get(dim);return map==null?null:map.get(pack(x,z));}
     public List<Claim> owned(Faction f){return sortedClaims.computeIfAbsent(f.id,k->claimsByFaction.getOrDefault(k,Set.of()).stream().sorted(Comparator.comparing(Claim::ref)).toList());}

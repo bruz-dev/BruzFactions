@@ -22,3 +22,5 @@ The environment had Java 21 but no Gradle or cached Minecraft/NeoForge dependenc
 9. Only after all checks pass should this become a candidate for a public competitive factions SMP.
 
 - Large Claim Block: verify 25 chunks at positive and negative coordinates, world-border rejection, overlap rejection with no partial claims, claim-limit rejection, save/restart, admin repair/transfer and single-drop removal from both center and peripheral chunk commands. Bulk removal must deduplicate shared anchors. Verify recipe, texture and Create immovability.
+
+- Scale: run `scripts/test-core.sh` (Java 21) for the deterministic 600-player / 15,000-chunk fixture, incremental indexes, transfer/removal and permission migration. Measure server MSPT, heap, map refresh latency and autosave latency under representative 100–300 player activity for several hours; test write failures, backup/restore and shutdown with a save in flight. No production performance guarantee is inferred from the standalone fixture.

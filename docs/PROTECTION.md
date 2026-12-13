@@ -57,3 +57,5 @@ The default for environment.tnt and blast.resistance is allow; all other univers
 - blast.resistance: applies the server multiplier during vanilla explosion propagation. Raid projectiles (RPGs, CBC shells) have no faction-controlled allow/deny permission; they remain subject to the multiplier where they use vanilla explosions. Direct custom projectile damage/penetration and custom explosion engines still need dedicated adapters, so they are not verified to respect resistance or remain raid-capable through every destruction path.
 
 All of these game hooks are source-level implementations; full NeoForge build and runtime tests remain outstanding.
+
+Baseline permissions are materialized for Everyone (territorial nodes), Members (territorial and administrative nodes), and faction Universal mechanics. One-time migration fills missing values without overwriting explicit allow/deny; custom roles and territories inherit on unset. This does not add enforcement hooks for previously reserved or partially integrated nodes.

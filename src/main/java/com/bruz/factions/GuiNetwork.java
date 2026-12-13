@@ -118,6 +118,7 @@ public final class GuiNetwork {
         settings.put("factionId",f.id);settings.put("recruitment",f.recruitment);settings.put("visibility",f.visibility);
         settings.put("mapVisibility",Objects.toString(f.mapVisibility,"private"));settings.put("tag",f.tag);settings.put("motd",f.motd);
         settings.put("chat",BruzFactions.chat.contains(player.getUUID())?"faction":"global");
+        if(caps.contains("permission.view"))settings.put("universalStates",permissionStates(f,"universal",State.UNIVERSAL));
         var members=new ArrayList<Row>();
         for(var e:f.members.entrySet()){
             String name=st.playerName(e.getKey());
@@ -143,7 +144,9 @@ public final class GuiNetwork {
             ranks.add(row(r.name,r.name,"Priority "+r.priority+" | "+count+" players"+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority),"count",Integer.toString(count),"links",links,"subject","role "+quote(r.name),"builtin","false","permissionStates",caps.contains("permission.view")?permissionStates(f,"rank:"+r.id,State.ALL):""));
         }
         ranks.sort(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed().thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
-        pages.put("Roles",limited(ranks));pages.put("Ranks",limited(ranks.stream().filter(row->!"true".equals(row.data().get("builtin"))).toList()));
+        var custom=ranks.stream().filter(row->!"true".equals(row.data().get("builtin"))).toList();
+        var visibleRoles=new ArrayList<Row>(ranks.stream().filter(row->"true".equals(row.data().get("builtin"))).toList());visibleRoles.addAll(custom.subList(0,Math.min(LIMIT-3,custom.size())));
+        pages.put("Roles",List.copyOf(visibleRoles));pages.put("Ranks",limited(custom));
         var claims=st.owned(f);var claimRows=new ArrayList<Row>();var groups=new ArrayList<Row>();
         var scopes=new ArrayList<Row>();scopes.add(row("faction","Faction defaults","Applies to all claims"));
         boolean view=caps.contains("permission.view");

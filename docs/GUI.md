@@ -6,7 +6,7 @@ The standalone native screen is separate from JourneyMap, which remains display-
 
 Compact worn brown journal with brass details, fitted pixel-serif bookmarks, framed list cards, underlined actions and high-contrast input fields, contextual detail screens, searchable lists with mouse wheel and draggable scrollbars. No warfare, diplomacy, vehicles or economy. Standard Minecraft widgets retain keyboard navigation and narration. 
 
-- Overview: faction name, role, member count, claim limit, description, links to directory and invitations, plus announcement history and posting (no faction chat in the journal).
+- Overview: compact faction details and scrollable online roster with highest role; directory and invitations on the right page.
 - Members: invite, view roles, assign/remove ranks, kick, ban and transfer ownership.
 - Ranks: create, rename, duplicate, priority, default and delete.
 - Claims: show names/coordinates/group; rename/reset, assign/remove group, scoped permissions, unclaim. New claims still require physically placed claim blocks.
@@ -40,3 +40,5 @@ The NeoForge 1.21.1 GUI and networking APIs were inspected, but the new Minecraf
 Roles use their role priority. New group-wide permissions default to 50, chunks to 60; both are adjustable from 0–100. Higher priority wins; at equal priority, chunk beats group beats faction, with deny winning within the same scope. Owner bypass and faction-only administration remain unchanged. Actorless universal mechanics retain nearest-scope inheritance. Legacy targeted regional rules remain subject-specific and retain their previous priority; they are not automatically broadened to everyone. Existing faction-role per-rule priority overrides are superseded by role priority. Back up and audit old permissions before upgrading. Multi-chunk edits show a common explicit setting when all selected chunks agree, or Mixed when they differ.
 
 Large Claim Blocks occupy a 5×5 area. Each chunk is independently configurable, but unclaiming any part releases the shared physical anchor and all 25 chunks. The detail and selection menus indicate area removal.
+
+Reset map returns to the current player dimension and centers on their chunk at an 8-chunk radius (17 chunks across the shorter axis, subject to GUI pixel rounding). Announcements and their network payload have been removed. Faction-wide default sources display explicit Allow/Deny, and Default restores the baseline; custom roles and territories use Unset to inherit.

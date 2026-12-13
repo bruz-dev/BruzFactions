@@ -38,7 +38,6 @@
 /f chat [global|faction]
 /f message <message>
 /f motd [message]
-/f announce <message>
 ```
 
 `/f` and `/f ui` open the native management interface for players; `/f help` remains text help. `/f ui refresh` refreshes an open screen, and `/f ui policy <scope>` requests authorized details for its permission editor. `/f map` prints a local 9×9 chunk map. Private factions are excluded from normal browsing, but physical claims remain discoverable. Colors and tags are saved settings; no scoreboard/nameplate integration is provided. `/f invite list` includes incoming and outgoing invitations. `closed` prevents even invited users from joining. Owner must transfer ownership before leaving. Disbanding requires removing all claims first. Faction communication is sent as server system messages, not signed player chat: the faction title is faction-colored, and there is no extra [Factions] prefix. Administrative access is based on internal faction membership rules; some sensitive actions are owner-only (see below).
@@ -210,3 +209,5 @@ Admin scopes: `faction <faction>`, `group <faction> <group>`, `claim <claim>`. `
 ### Large Claim Block
 
 `bruzfactions:large_claimblock` claims a 5×5 chunk square centered on its placement chunk, consuming 25 claim-limit slots. Placement fails atomically on overlap, insufficient capacity or crossing the world border. Any part resolves to the same physical anchor for unclaim, repair and transfer; the entire footprint is removed/transferred together. Individual chunk names, priorities and group membership remain independently editable.
+
+Faction names permit internal ASCII spaces (1–32 characters), but no leading/trailing spaces. Quote names in commands, e.g. `/f create "Iron Works"`, `/f join "Iron Works"`. Announcements are removed; ordinary CLI faction chat and MOTD remain. Baseline Everyone/Members/Universal unset restores the built-in default.

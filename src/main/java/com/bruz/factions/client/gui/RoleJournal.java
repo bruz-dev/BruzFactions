@@ -58,14 +58,13 @@ final class RoleJournal extends FactionPanel {
             }
         }
         search.setResponder(v->{query=v;offset=0;refreshRows();});refreshRows();
-        if(universal()&&!regional()&&!"faction".equals(view.settings().get("policyScope"))&&!requested){requested=true;var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy faction");}
     }
     private String currentState(String node){
         var catalog=universal()?State.UNIVERSAL:regional()?State.TERRITORY:State.ALL;
         var states=new HashSet<String>();
         if(universal()&&!regional()){
-            if(!"faction".equals(view.settings().get("policyScope")))return "Loading";
-            for(var policy:view.policies().getOrDefault("faction",List.of()))if(State.matches(node,policy.node()))states.add(policy.explicit());
+            String data=view.settings().getOrDefault("universalStates","");var sorted=new ArrayList<>(new TreeSet<>(catalog));if(data.length()!=sorted.size())return "Unknown";
+            for(int i=0;i<sorted.size();i++)if(State.matches(node,sorted.get(i)))states.add(switch(data.charAt(i)){case 'a'->"allow";case 'd'->"deny";case 'u'->"unset";default->"unknown";});
         }else{
             List<Row> targets=multi()?view.rows("Claims").stream().filter(c->bulkRefs.contains(c.ref())).toList():view.rows(regional()?regionPage:"Roles").stream().filter(c->c.ref().equals(ref)).toList();
             if(targets.isEmpty()||multi()&&targets.size()!=bulkRefs.size())return "Unknown";
@@ -78,7 +77,6 @@ final class RoleJournal extends FactionPanel {
         if(states.size()>1)return "Mixed";
         String v=states.iterator().next();return v.substring(0,1).toUpperCase(Locale.ROOT)+v.substring(1);
     }
-    private boolean requested;
     private void refreshRows(){
         var categories=new TreeMap<String,List<String>>();
         String q=query.toLowerCase(Locale.ROOT);

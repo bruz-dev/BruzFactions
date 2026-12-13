@@ -110,6 +110,38 @@ public final class CoreTest {
         check(areaState.removeFootprint("overworld",-33,64,-49).isEmpty(),"peripheral chunk is not a physical anchor");
         check(areaState.removeFootprint("overworld",-1,64,-17).size()==25,"breaking anchor releases footprint");
         check(areaState.owned(large).isEmpty(),"no orphan area claims");
+        // Every applicable root setting is explicit; overrides inherit until configured.
+        State load=new State();var capital=load.create("Iron Works",id());
+        check(load.faction("iron works")==capital,"spaces and case-insensitive lookup");
+        rejected(()->load.create(" Leading",id()));rejected(()->load.rename(capital,"Trailing "));
+        load.rename(capital,"Iron Works II");check(load.faction("Iron Works II")==capital,"incremental rename index");
+        for(String node:TERRITORY)check(capital.rules.get("everyone").nodes.containsKey(node),"everyone baseline "+node);
+        for(String node:ALL)check(capital.rules.get("members").nodes.containsKey(node),"member baseline "+node);
+        for(String node:UNIVERSAL)check(capital.rules.get("universal").nodes.containsKey(node),"universal baseline "+node);
+        setRule(capital,capital,"members","block.break","deny");
+        setRule(capital,capital,"members","block.break","unset");
+        check("allow".equals(capital.rules.get("members").nodes.get("block.break")),"root unset restores default");
+        capital.defaultsVersion=0;capital.rules.get("everyone").nodes.put("block.break","allow");capital.rules.get("members").nodes.remove("block.place");load.rebuild();
+        check("allow".equals(capital.rules.get("everyone").nodes.get("block.break"))&&"allow".equals(capital.rules.get("members").nodes.get("block.place")),"migration preserves configured values and fills missing defaults");
+        // Deterministic scale fixture: 300 factions, 600 players and 15,000 chunks.
+        var visitors=new ArrayList<String>();
+        for(int i=0;i<300;i++){
+            var fac=load.create("Faction "+i,id());String person=id();load.join(fac,person,true);visitors.add(person);
+            for(int j=0;j<2;j++)load.addArea(fac,"overworld",(i*12+j*6)*16,64,0,2,128);
+            check(load.claimCount(fac)==50&&load.owned(fac).size()==50,"indexed faction count");
+            check(load.factionOf(person)==fac,"incremental membership");
+        }
+        var source=load.faction("Faction 0");var target=load.faction("Faction 1");var part=load.owned(source).getFirst();
+        load.transferFootprint(part,target);
+        check(load.claimCount(source)==25&&load.claimCount(target)==75,"indexed transfer");
+        check(load.owned(source).size()==25&&load.owned(target).size()==75,"sorted cache invalidated");
+        check(load.removeFootprint(part.dimension,part.physicalX(),part.y,part.physicalZ()).size()==25,"indexed large footprint removal");
+        check(load.claimCount(target)==50,"indexed removal");
+        load.rebuild();check(load.claimCount(source)==25&&load.claimCount(target)==50,"indexes rebuild identically");
+        long began=System.nanoTime();int allows=0,denies=0;
+        for(int i=0;i<100000;i++){int index=i%300;var fac=load.faction("Faction "+index);var claim=load.owned(fac).getFirst();if(load.decision(fac,claim,visitors.get(index),"block.break",false).allowed())allows++;if(!load.decision(fac,claim,visitors.get((index+1)%300),"block.break",false).allowed())denies++;}
+        check(allows==100000&&denies==100000,"large fixture authorization correctness");
+        System.out.println("200,000 indexed permission checks: "+((System.nanoTime()-began)/1_000_000)+" ms (informational)");
         System.out.println("PASS: "+checks+" core regression checks");
     }
 }
