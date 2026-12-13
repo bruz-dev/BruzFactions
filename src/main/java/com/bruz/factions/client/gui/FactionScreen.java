@@ -39,7 +39,7 @@ final class FactionScreen extends FactionPanel {
         items.clear();right=bookRight();half=(right+7)/2;x1=20;x2=half+10;leftW=half-x1-7;rightW=right-x2-13;
         var tabs=view.member()?TABS:List.of("Directory");
         int step=Math.min(28,Math.max(19,(height-65)/tabs.size()));
-        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);button(right-3,35+i*step,width-right,step-3,tab,!page.equals(tab),()->navigate(tab));}
+        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(right-3,35+i*step,width-right,step-3,tab,page.equals(tab),()->navigate(tab));}
         button(right-3,height-52,width-right,18,"Refresh",true,this::refresh);
         switch(page){
             case "Overview"->overview();
@@ -68,8 +68,8 @@ final class FactionScreen extends FactionPanel {
     }
     private void listPage(){
         search=new EditBox(font,x1,51,leftW,19,Component.literal("Search"));search.setMaxLength(64);search.setHint(Component.literal("Search..."));search.setValue(query);addRenderableWidget(search);
-        rowsPerPage=Math.max(1,(height-128)/21);
-        for(int i=0;i<rowsPerPage;i++){int index=i;items.add(button(x1,74+i*21,leftW,19,"",true,()->openRow(index)));}
+        rowsPerPage=Math.max(1,(height-128)/30);
+        for(int i=0;i<rowsPerPage;i++){int index=i;items.add(button(x1,74+i*30,leftW,28,"",true,()->openRow(index)));}
         int w=(leftW-4)/2,y=height-53;
         prev=button(x1,y,w,18,"Previous",false,()->{offset=Math.max(0,offset-rowsPerPage);updateRows();});
         next=button(x1+w+4,y,w,18,"Next",false,()->{offset+=rowsPerPage;updateRows();});
@@ -83,7 +83,7 @@ final class FactionScreen extends FactionPanel {
     private void updateRows(){
         String q=query.toLowerCase(Locale.ROOT);filtered=view.rows(page).stream().filter(r->(r.title()+" "+r.subtitle()).toLowerCase(Locale.ROOT).contains(q)).toList();
         offset=Math.min(offset,Math.max(0,((filtered.size()-1)/rowsPerPage)*rowsPerPage));
-        for(int i=0;i<items.size();i++){Button b=items.get(i);int n=offset+i;b.visible=n<filtered.size();b.active=b.visible;if(b.visible){Row r=filtered.get(n);b.setMessage(Component.literal(r.title()+"  |  "+r.subtitle()));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(r.title()+"\n"+r.subtitle())));}}
+        for(int i=0;i<items.size();i++){Button b=items.get(i);int n=offset+i;b.visible=n<filtered.size();b.active=b.visible;if(b.visible){Row r=filtered.get(n);b.setMessage(Component.literal(r.title()+"\n"+(page.equals("Roles")?"P"+r.data().get("priority")+" | "+r.data().get("count")+" players":r.subtitle())));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(r.title()+"\n"+r.subtitle())));}}
         prev.active=offset>0;next.active=offset+rowsPerPage<filtered.size();
     }
     private void openRow(int index){
@@ -120,7 +120,7 @@ final class FactionScreen extends FactionPanel {
         for(int i=0;i<treeRows&&treeOffset+i<tree.size();i++){
             TreeLine line=tree.get(treeOffset+i);int y=treeY+i*18;Row row=line.row;
             if(line.header){
-                button(x2,y,rightW-22,16,(collapsed.contains(line.group)?"> ":"v ")+line.group+" ("+groupClaims(line.group).size()+")",true,()->{if(!collapsed.add(line.group))collapsed.remove(line.group);rebuildWidgets();});
+                button(x2,y,rightW-22,16,(collapsed.contains(line.group)?"> ":"v ")+(line.group.isEmpty()?"Ungrouped":line.group)+" ("+groupClaims(line.group).size()+")",true,()->{if(!collapsed.add(line.group))collapsed.remove(line.group);anchorIndex=-1;rebuildWidgets();});
                 button(x2+rightW-19,y,19,16,"...",row!=null,()->{if(row!=null)minecraft.setScreen(new DetailPanel(this,"Groups",row));});
             }else{
                 button(x2+rightW-19,y,19,16,"...",true,()->minecraft.setScreen(new DetailPanel(this,"Claims",row)));
@@ -131,8 +131,8 @@ final class FactionScreen extends FactionPanel {
         button(x2+bw+4,by,bw,18,"Next",treeOffset+treeRows<tree.size(),()->{treeOffset+=treeRows;rebuildWidgets();});
         int y=height-53;int ww=(leftW-4)/2;
         button(x1,y,ww,18,"Assign group",!selected.isEmpty()&&view.can("group.modify"),()->{
-            List<String> groups=new ArrayList<>();groups.add("Ungrouped");groups.addAll(view.rows("Groups").stream().map(Row::ref).toList());
-            choose("Assign selected chunks",groups,g->bulk("group",selected,g.equals("Ungrouped")?"":g,"","",""));
+            List<String> groups=new ArrayList<>();groups.add("No group");groups.addAll(view.rows("Groups").stream().map(Row::ref).toList());
+            choose("Assign selected chunks",groups,g->bulk("group",selected,g.equals("No group")?"":g,"","",""));
         });
         button(x1+ww+4,y,ww,18,"Visibility",!selected.isEmpty()&&view.can("faction.configure"),()->choose("Map visibility",List.of("inherit","private","shared","public"),v->bulk("visibility",selected,v,"","","")));
         button(x2,y,bw,18,"Permissions",!selected.isEmpty()&&view.isOwner(),this::bulkPermission);
@@ -146,10 +146,10 @@ final class FactionScreen extends FactionPanel {
             choose("Permission",List.copyOf(nodes),node->choose(node,List.of("allow","deny","unset"),value->bulk("permission",selected,"",role,node,value)));
         });
     }
-    private List<Row> groupClaims(String group){return claims().stream().filter(r->r.data().getOrDefault("group","").equals(group.equals("Ungrouped")?"":group)).toList();}
+    private List<Row> groupClaims(String group){return claims().stream().filter(r->r.data().getOrDefault("group","").equals(group)).toList();}
     private void buildTree(){
         tree.clear();for(Row g:view.rows("Groups")){tree.add(new TreeLine(g,g.title(),true));if(!collapsed.contains(g.title()))for(Row c:groupClaims(g.title()))tree.add(new TreeLine(c,g.title(),false));}
-        if(!groupClaims("Ungrouped").isEmpty()){tree.add(new TreeLine(null,"Ungrouped",true));if(!collapsed.contains("Ungrouped"))for(Row c:groupClaims("Ungrouped"))tree.add(new TreeLine(c,"Ungrouped",false));}
+        if(!groupClaims("").isEmpty()){tree.add(new TreeLine(null,"",true));if(!collapsed.contains(""))for(Row c:groupClaims("Ungrouped"))tree.add(new TreeLine(c,"",false));}
     }
     private int mapPixelX(int x){return mapX+mapW/2+(x-cx)*cell-cell/2;}
     private int mapPixelZ(int z){return mapY+mapH/2+(z-cz)*cell-cell/2;}
@@ -217,16 +217,19 @@ final class FactionScreen extends FactionPanel {
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g);text(g,page,x1,39,leftW,TEXT);
+        frame(g);if(!page.equals("Territory"))text(g,page,x1,39,leftW,TEXT);
         if(page.equals("Overview")){
             text(g,view.faction(),x1,51,leftW,TEXT);
             text(g,view.settings().getOrDefault("online","0")+" / "+view.memberCount()+" online",x1,64,leftW,TEXT);
             text(g,view.claimCount()+" / "+view.claimLimit()+" claims",x1,76,leftW,TEXT);
             text(g,view.description(),x1,88,leftW,MUTED);
             int y=102,limit=height-(height>=190?82:59);for(Row member:view.rows("Members"))if("true".equals(member.data().get("online"))&&y<limit){text(g,member.title()+" | "+member.subtitle(),x1,y,leftW,MUTED);y+=12;}
-            text(g,"Faction correspondence",x2,39,rightW,TEXT);
-            int ty=53;for(Row message:view.rows("Chat").reversed()){if(ty+20>=limit)break;boolean announce="true".equals(message.data().get("announcement"));text(g,(announce?"! ":"")+message.title(),x2,ty,rightW,announce?0xFF994A20:TEXT);text(g,message.subtitle(),x2,ty+10,rightW,MUTED);ty+=23;}
-            if(view.rows("Chat").isEmpty())text(g,"No recent messages",x2,53,rightW,MUTED);
+            text(g,"Announcements",x2,39,rightW,TEXT);
+            var latest=view.rows("Chat").reversed().stream().filter(m->"true".equals(m.data().get("announcement"))).findFirst();
+            text(g,latest.map(Row::title).orElse("No announcements"),x2,51,rightW,0xFF994A20);
+            latest.ifPresent(m->text(g,m.subtitle(),x2,63,rightW,MUTED));
+            text(g,"Faction chat",x2,77,rightW,TEXT);
+            int ty=89;for(Row message:view.rows("Chat").reversed()){if(ty+20>=limit)break;if("true".equals(message.data().get("announcement")))continue;text(g,message.title(),x2,ty,rightW,TEXT);text(g,message.subtitle(),x2,ty+10,rightW,MUTED);ty+=23;}
         }else if(page.equals("Territory"))drawTerritory(g);
         else if(page.equals("Settings"))text(g,"Journal and faction administration",x2,39,rightW,TEXT);
         else{
