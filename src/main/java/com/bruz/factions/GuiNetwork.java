@@ -1,0 +1,117 @@
+package com.bruz.factions;
+
+import com.bruz.factions.core.State;
+import com.bruz.factions.gui.GuiView;
+import com.bruz.factions.gui.GuiView.*;
+import com.google.gson.Gson;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import java.util.*;
+import java.util.function.Consumer;
+
+public final class GuiNetwork {
+    private static final Gson JSON=new Gson();
+    private static final int LIMIT=128, MAX_JSON=220000;
+    public static Consumer<GuiView> clientView=v->{};
+    private GuiNetwork(){}
+    public record ViewPacket(String json) implements CustomPacketPayload {
+        public static final Type<ViewPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"faction_view"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,ViewPacket> CODEC=StreamCodec.composite(ByteBufCodecs.stringUtf8(MAX_JSON),ViewPacket::json,ViewPacket::new);
+        @Override public Type<ViewPacket> type(){return TYPE;}
+    }
+    static void register(RegisterPayloadHandlersEvent event){
+        event.registrar("1").playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
+    }
+    static void send(ServerPlayer player,boolean open){
+        String json=JSON.toJson(snapshot(player,open));
+        if(json.length()>MAX_JSON||json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>MAX_JSON){
+            BruzFactions.tell(player,"Faction view is too large; use the faction commands.");return;
+        }
+        PacketDistributor.sendToPlayer(player,new ViewPacket(json));
+    }
+    static String quote(String s){return "\""+s.replace("\\","\\\\").replace("\"","\\\"")+"\"";}
+    private static Row row(String ref,String title,String detail,String... kv){
+        Map<String,String> data=new LinkedHashMap<>();
+        for(int i=0;i<kv.length;i+=2)data.put(kv[i],Objects.toString(kv[i+1],""));
+        return new Row(ref,title,detail,data);
+    }
+    private static List<Row> limited(List<Row> rows){return List.copyOf(rows.subList(0,Math.min(LIMIT,rows.size())));}
+    private static List<Policy> policy(State st,State.Faction f,State.Claim c,State.Group g,State.Rules scope){
+        var out=new ArrayList<Policy>();var rule=scope.rules.get("universal");
+        for(String node:State.UNIVERSAL){
+            var effective=st.universal(f,c,g,node,false);
+            String explicit=rule==null?"unset":rule.nodes.getOrDefault(node,"unset");
+            out.add(new Policy(node,explicit,effective.allowed()?"allow":"deny",effective.source()));
+        }
+        return List.copyOf(out);
+    }
+    static GuiView snapshot(ServerPlayer player,boolean open){
+        State st=BruzFactions.state();String id=player.getUUID().toString();var f=st.factionOf(id);
+        Map<String,List<Row>> pages=new LinkedHashMap<>();Map<String,List<Policy>> policies=new LinkedHashMap<>();
+        Map<String,String> settings=new LinkedHashMap<>();Set<String> caps=new TreeSet<>();
+        List<Row> directory=new ArrayList<>();
+        for(var other:st.factions.values())if(other.visibility.equals("public")||other.invites.contains(id)||other==f)
+            directory.add(row(other.name,other.name,other.members.size()+" members | "+other.recruitment,
+                "invited",Boolean.toString(other.invites.contains(id)),"color",other.color,"description",other.description));
+        pages.put("Directory",limited(directory));boolean truncated=directory.size()>LIMIT;
+        if(f==null)return new GuiView(open,"","white","","",false,0,0,0,caps,settings,pages,policies,List.of(),truncated);
+        for(String node:State.ADMIN)if(st.decision(f,null,id,node,false).allowed())caps.add(node);
+        boolean owner=f.owner.equals(id);
+        settings.put("recruitment",f.recruitment);settings.put("visibility",f.visibility);
+        settings.put("mapVisibility",Objects.toString(f.mapVisibility,"private"));settings.put("tag",f.tag);settings.put("motd",f.motd);
+        settings.put("chat",BruzFactions.chat.contains(player.getUUID())?"faction":"global");
+        var members=new ArrayList<Row>();
+        for(var e:f.members.entrySet()){
+            String name=st.playerName(e.getKey());
+            String roles=String.join(", ",e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).map(r->r.name).toList());
+            boolean online=player.getServer().getPlayerList().getPlayer(UUID.fromString(e.getKey()))!=null;
+            members.add(row(name,name,(online?"Online":"Offline")+" | "+(e.getKey().equals(f.owner)?"Owner":roles),"roles",roles,"self",Boolean.toString(id.equals(e.getKey())),"owner",Boolean.toString(f.owner.equals(e.getKey()))));
+        }
+        pages.put("Members",limited(members));
+        var ranks=new ArrayList<Row>();
+        for(var r:f.ranks.values())ranks.add(row(r.name,r.name,"Priority "+r.priority+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority)));
+        pages.put("Ranks",limited(ranks));
+        var claims=st.owned(f);var claimRows=new ArrayList<Row>();var groups=new ArrayList<Row>();
+        var scopes=new ArrayList<Row>();scopes.add(row("faction","Faction defaults","Applies to all claims"));
+        boolean view=caps.contains("permission.view");
+        if(view)policies.put("faction",policy(st,f,null,null,f));
+        Map<String,Long> counts=new HashMap<>();
+        for(var c:claims)if(c.group!=null)counts.merge(c.group,1L,Long::sum);
+        for(var g:f.groups.values()){
+            String scope="group "+quote(g.name);
+            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility));
+            if(view&&groups.size()<=LIMIT){scopes.add(row(scope,g.name,"Claim group"));policies.put(scope,policy(st,f,null,g,g));}
+        }
+        for(var c:claims){
+            var g=c.group==null?null:f.groups.get(c.group);
+            String scope="claim "+quote(c.ref());
+            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name)+" | "+c.mapVisibility,"group",g==null?"":g.name,"scope",scope,"visibility",c.mapVisibility,"anchor",c.x+" "+c.y+" "+c.z));
+            if(view&&claimRows.size()<=LIMIT){scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));policies.put(scope,policy(st,f,c,g,c));}
+        }
+        pages.put("Claims",limited(claimRows));pages.put("Groups",limited(groups));pages.put("Permissions",List.copyOf(scopes));
+        var locations=new ArrayList<Row>();
+        if(caps.contains("location.view"))for(var l:f.locations.values())locations.add(row(l.name,l.name,l.dimension+" | "+l.x+" "+l.y+" "+l.z,"description",l.description));
+        pages.put("Locations",limited(locations));
+        var log=new ArrayList<Row>();
+        if(caps.contains("log.view"))for(var event:st.audit.reversed()){
+            if(!event.faction().equals(f.id))continue;
+            log.add(row(Long.toString(event.time()),event.category(),event.message(),"actor",st.playerName(event.actor())));
+            if(log.size()==LIMIT)break;
+        }
+        pages.put("Activity",List.copyOf(log));
+        var invites=new ArrayList<Row>();
+        if(caps.contains("member.invite"))for(String uid:f.invites)invites.add(row(st.playerName(uid),st.playerName(uid),"Pending invitation"));
+        pages.put("Invites",limited(invites));
+        truncated|=members.size()>LIMIT||ranks.size()>LIMIT||claims.size()>LIMIT||groups.size()>LIMIT||locations.size()>LIMIT||invites.size()>LIMIT;
+        // A large faction may have many scope policies. Keep each snapshot below
+        // the wire budget by retaining universal details for the first 64 scopes.
+        if(policies.size()>64){var keys=new ArrayList<>(policies.keySet());for(String key:keys.subList(64,keys.size()))policies.remove(key);truncated=true;}
+        return new GuiView(open,f.name,f.color,f.description,st.playerName(f.owner),owner,f.members.size(),claims.size(),f.limit<0?BruzFactions.store.config.claimLimit:f.limit,caps,settings,pages,policies,view?List.copyOf(State.ALL):List.of(),truncated);
+    }
+}
