@@ -1,6 +1,6 @@
 # BruzFactions 0.1.0-alpha — source release
 
-Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. JourneyMap provides passive private-by-default seamless territory overlays; GUI is deliberately excluded.
+Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. JourneyMap provides passive private-by-default seamless territory overlays; A native command-backed faction management UI is included as a first design iteration. JourneyMap remains display-only.
 
 **Status:** development source, not an installable mod JAR. The current dependency-independent model passed 84 regression checks in Java 21. The geometry suite previously passed 2,000 randomized layouts. The NeoForge/Brigadier/Gson adapters and Mixins have NOT been dependency-compiled or launched. No multiplayer or modpack integration test has been run. Do not deploy to a competitive SMP until the checklist in `docs/TESTING.md` passes. Some proposed permission nodes are extension points, not enforced game mechanics; see `docs/PROTECTION.md`.
 
@@ -56,4 +56,4 @@ Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory
 - `src/main/resources` — original claim texture, native block/item models, recipe, loot table, tool/contraption tags, mod metadata.
 - `src/test` — offline Java-only tests.
 
-Read `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/JOURNEYMAP.md`, `docs/TESTING.md` before deployment.
+Read `docs/GUI.md`, `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/JOURNEYMAP.md`, `docs/TESTING.md` before deployment.
