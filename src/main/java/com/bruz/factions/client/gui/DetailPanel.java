@@ -21,7 +21,7 @@ final class DetailPanel extends FactionPanel {
     private void choices(List<Action> a,String label,boolean enabled,String command,List<String> values){add(a,label,enabled,()->choose(label,values,v->send(command+q(v))));}
     private List<String> names(String tab){return view.rows(tab).stream().map(Row::ref).toList();}
     private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(new PolicyPanel(parent,scope,row.title())));}
-    private void destructive(List<Action> a,String label,boolean enabled,String command){add(a,label,enabled,()->confirm(label+"?",()->send(command)));}
+    private void destructive(List<Action> a,String label,boolean enabled,String command){add(a,label,enabled,()->send(command));}
     private List<Action> actions(){
         var a=new ArrayList<Action>();String target=q(row.ref());boolean owner=view.isOwner();
         switch(page){
@@ -83,20 +83,18 @@ final class DetailPanel extends FactionPanel {
     }
     private List<String> colors(){return List.of("white","gray","dark_gray","black","red","dark_red","gold","yellow","green","dark_green","aqua","dark_aqua","blue","dark_blue","light_purple","dark_purple");}
     @Override protected void init(){
-        var actions=actions();int columns=2,w=(width-48)/columns,rows=Math.max(1,(height-119)/24),per=rows*columns;
+        var actions=actions();int columns=2,w=(journalWidth()-48)/columns,rows=Math.max(1,(journalHeight()-119)/24),per=rows*columns;
         offset=Math.min(offset,Math.max(0,((actions.size()-1)/per)*per));
         for(int i=0;i<per&&offset+i<actions.size();i++){Action a=actions.get(offset+i);button(20+(i%columns)*(w+8),73+(i/columns)*24,w,21,a.name,a.enabled,a.run);}
-        int y=height-53,ww=(width-56)/5;
+        int y=journalHeight()-53,ww=(journalWidth()-48)/3;
         button(20,y,ww,20,"Back",true,this::onClose);
         button(20+(ww+4),y,ww,20,"Prev",offset>0,()->{offset-=per;rebuildWidgets();});
         button(20+(ww+4)*2,y,ww,20,"Next",offset+per<actions.size(),()->{offset+=per;rebuildWidgets();});
-        button(20+(ww+4)*3,y,ww,20,"Confirm",true,()->send("f confirm"));
-        button(20+(ww+4)*4,y,ww,20,"Cancel",true,()->send("f cancel"));
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g);text(g,row.title(),10,36,width-20,accent());text(g,row.subtitle(),10,48,width-20,TEXT);
+        frame(g,mx,my);text(g,row.title(),20,36,journalWidth()-40,TEXT);text(g,row.subtitle(),20,48,journalWidth()-40,MUTED);
         String details=page.equals("Settings")?"Recruitment: "+view.settings().get("recruitment")+"  |  Map: "+view.settings().get("mapVisibility"):row.data().getOrDefault("description",row.data().getOrDefault("anchor",""));
-        text(g,details,10,60,width-20,MUTED);super.render(g,mx,my,partial);
+        text(g,details,20,60,journalWidth()-40,MUTED);endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}
 }

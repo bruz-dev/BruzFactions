@@ -26,7 +26,8 @@ final class FactionScreen extends FactionPanel {
     private Button prev,next;private EditBox search;
     private record TreeLine(Row row,String group,boolean header){}
     FactionScreen(GuiView view){super("Faction journal",view);if(!view.member())page="Directory";}
-    @Override int bookRight(){return width-65;}
+    @Override int bookLeft(){return 67;}
+    @Override boolean spread(){return true;}
     private String factionId(){return view.settings().getOrDefault("factionId","");}
     void navigate(String target){page=target;query="";offset=0;rebuildWidgets();}
     @Override void update(GuiView nextView){
@@ -36,11 +37,11 @@ final class FactionScreen extends FactionPanel {
     }
     @Override protected void init(){
         if(!view.member())page="Directory";
-        items.clear();right=bookRight();half=(right+7)/2;x1=20;x2=half+10;leftW=half-x1-7;rightW=right-x2-13;
+        items.clear();right=bookRight();half=bookMiddle();x1=bookLeft()+15;x2=half+10;leftW=half-x1-8;rightW=right-x2-13;
         var tabs=view.member()?TABS:List.of("Directory");
-        int step=Math.min(28,Math.max(19,(height-65)/tabs.size()));
-        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(right-3,35+i*step,width-right,step-3,tab,page.equals(tab),()->navigate(tab));}
-        button(right-3,height-52,width-right,18,"Refresh",true,this::refresh);
+        int step=Math.min(25,Math.max(12,(journalHeight()-83)/tabs.size()));
+        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(2,35+i*step,bookLeft()+2,step-2,tab,page.equals(tab),()->navigate(tab));}
+        bookmark(2,journalHeight()-49,bookLeft()+2,18,"Refresh",false,this::refresh);
         switch(page){
             case "Overview"->overview();
             case "Territory"->territory();
@@ -49,10 +50,10 @@ final class FactionScreen extends FactionPanel {
         }
     }
     private void overview(){
-        int y=height-53;
+        int y=journalHeight()-53;
         button(x1,y,leftW,18,"Faction directory",true,()->navigate("Directory"));
         button(x2,y,rightW,18,"Write message",true,()->prompt("Faction chat","",200,v->{if(!v.isBlank())send("f message "+v);}));
-        if(height>=190){
+        if(journalHeight()>=190){
             button(x1,y-21,leftW,18,"Invitations",view.can("member.invite"),()->navigate("Invites"));
             button(x2,y-21,rightW,18,"Announcement",view.can("communication.announce"),()->prompt("Announcement","",200,v->{if(!v.isBlank())send("f announce "+v);}));
         }
@@ -63,21 +64,18 @@ final class FactionScreen extends FactionPanel {
         button(x1,y+24,leftW,20,"Universal policy",view.can("permission.view"),()->minecraft.setScreen(new PolicyPanel(this,"faction","Faction defaults")));
         button(x1,y+48,leftW,20,"Shared locations",view.can("location.view"),()->navigate("Locations"));
         button(x2,y,rightW,20,"Activity log",view.can("log.view"),()->navigate("Activity"));
-        button(x2,y+24,rightW,20,"Confirm pending",true,()->send("f confirm"));
-        button(x2,y+48,rightW,20,"Cancel pending",true,()->send("f cancel"));
     }
     private void listPage(){
-        search=new EditBox(font,x1,51,leftW,19,Component.literal("Search"));search.setMaxLength(64);search.setHint(Component.literal("Search..."));search.setValue(query);addRenderableWidget(search);
-        rowsPerPage=Math.max(1,(height-128)/30);
+        search=field(x1,51,leftW,19,Component.literal("Search"));search.setMaxLength(64);search.setHint(Component.literal("Search..."));search.setValue(query);addRenderableWidget(search);
+        rowsPerPage=Math.max(1,(journalHeight()-128)/30);
         for(int i=0;i<rowsPerPage;i++){int index=i;items.add(button(x1,74+i*30,leftW,28,"",true,()->openRow(index)));}
-        int w=(leftW-4)/2,y=height-53;
+        int w=(leftW-4)/2,y=journalHeight()-53;
         prev=button(x1,y,w,18,"Previous",false,()->{offset=Math.max(0,offset-rowsPerPage);updateRows();});
         next=button(x1+w+4,y,w,18,"Next",false,()->{offset+=rowsPerPage;updateRows();});
-        String action=switch(page){case "Members"->"Invite member";case "Roles"->"Create role";case "Directory"->"Create faction";case "Locations"->"Create location";default->"Overview";};
+        String action=switch(page){case "Members"->"Invite member";case "Roles"->"Create role";case "Directory"->"Create faction";case "Locations"->"Create location";default->"";};
         boolean enabled=switch(page){case "Members"->view.can("member.invite");case "Roles"->view.isOwner();case "Directory"->!view.member();case "Locations"->view.can("location.create");default->true;};
-        button(x2,51,rightW,20,action,enabled,this::primary);
+        if(!action.isEmpty())button(x2,51,rightW,20,action,enabled,this::primary);
         if(page.equals("Roles"))button(x2,75,rightW,20,"Universal settings",view.can("permission.view"),()->minecraft.setScreen(new RoleJournal(this,new Row("universal","Universal","Ownerless mechanics",Map.of("subject","universal","builtin","true")))));
-        if(view.member()&&!TABS.contains(page))button(x2,height-53,rightW,18,"Overview",true,()->navigate("Overview"));
         search.setResponder(v->{query=v;offset=0;updateRows();});updateRows();
     }
     private void updateRows(){
@@ -93,7 +91,7 @@ final class FactionScreen extends FactionPanel {
     }
     private void primary(){
         String command=switch(page){case "Members"->"f invite ";case "Roles"->"f role create ";case "Directory"->"f create ";case "Locations"->"f location create ";default->null;};
-        if(command==null){navigate("Overview");return;}prompt("New "+page.toLowerCase(Locale.ROOT),"",32,v->send(command+q(v)));
+        if(command==null)return;prompt("New "+page.toLowerCase(Locale.ROOT),"",32,v->send(command+q(v)));
     }
     private List<Row> claims(){return view.rows("Claims");}
     private List<Row> dimensionClaims(){return claims().stream().filter(r->dimension.equals(r.data().get("dimension"))).toList();}
@@ -108,14 +106,14 @@ final class FactionScreen extends FactionPanel {
     }
     private void territory(){
         if(!dimensions().contains(dimension)){dimension=dimensions().stream().findFirst().orElse("minecraft:overworld");fitted=false;}
-        mapX=x1;mapY=74;mapW=leftW;mapH=Math.max(35,height-154);
+        mapX=x1;mapY=74;mapW=leftW;mapH=Math.max(1,journalHeight()-146);
         if(!fitted)fit();
         int w=(leftW-6)/3;
         button(x1,51,w,18,"Dimension",true,()->choose("Dimension",dimensions(),d->{dimension=d;fitted=false;rebuildWidgets();}));
         button(x1+w+3,51,w,18,"Fit map",true,()->{fit();});
         button(x1+2*(w+3),51,w,18,"Clear",true,()->{selected.clear();rebuildWidgets();});
         button(x2,51,rightW,18,"+ Create group",view.can("group.create"),()->prompt("Group name","",32,v->send("f group create "+q(v))));
-        buildTree();treeY=74;treeRows=Math.max(1,(height-153)/18);
+        buildTree();treeY=74;treeRows=Math.max(1,(journalHeight()-153)/18);
         treeOffset=Math.max(0,Math.min(treeOffset,Math.max(0,tree.size()-treeRows)));
         for(int i=0;i<treeRows&&treeOffset+i<tree.size();i++){
             TreeLine line=tree.get(treeOffset+i);int y=treeY+i*18;Row row=line.row;
@@ -126,17 +124,17 @@ final class FactionScreen extends FactionPanel {
                 button(x2+rightW-19,y,19,16,"...",true,()->minecraft.setScreen(new DetailPanel(this,"Claims",row)));
             }
         }
-        int by=height-75,bw=(rightW-4)/2;
+        int by=journalHeight()-75,bw=(rightW-4)/2;
         button(x2,by,bw,18,"Prev",treeOffset>0,()->{treeOffset=Math.max(0,treeOffset-treeRows);rebuildWidgets();});
         button(x2+bw+4,by,bw,18,"Next",treeOffset+treeRows<tree.size(),()->{treeOffset+=treeRows;rebuildWidgets();});
-        int y=height-53;int ww=(leftW-4)/2;
+        int y=journalHeight()-53;int ww=(leftW-4)/2;
         button(x1,y,ww,18,"Assign group",!selected.isEmpty()&&view.can("group.modify"),()->{
             List<String> groups=new ArrayList<>();groups.add("No group");groups.addAll(view.rows("Groups").stream().map(Row::ref).toList());
             choose("Assign selected chunks",groups,g->bulk("group",selected,g.equals("No group")?"":g,"","",""));
         });
         button(x1+ww+4,y,ww,18,"Visibility",!selected.isEmpty()&&view.can("faction.configure"),()->choose("Map visibility",List.of("inherit","private","shared","public"),v->bulk("visibility",selected,v,"","","")));
         button(x2,y,bw,18,"Permissions",!selected.isEmpty()&&view.isOwner(),this::bulkPermission);
-        button(x2+bw+4,y,bw,18,"Unclaim",!selected.isEmpty()&&view.can("claim.remove"),()->confirm("Unclaim "+selected.size()+" chunks?",()->bulk("unclaim",selected,"","","","")));
+        button(x2+bw+4,y,bw,18,"Unclaim",!selected.isEmpty()&&view.can("claim.remove"),()->bulk("unclaim",selected,"","","",""));
     }
     private void bulkPermission(){
         List<String> roles=new ArrayList<>();roles.add("universal");roles.addAll(view.rows("Roles").stream().map(Row::ref).toList());
@@ -149,7 +147,7 @@ final class FactionScreen extends FactionPanel {
     private List<Row> groupClaims(String group){return claims().stream().filter(r->r.data().getOrDefault("group","").equals(group)).toList();}
     private void buildTree(){
         tree.clear();for(Row g:view.rows("Groups")){tree.add(new TreeLine(g,g.title(),true));if(!collapsed.contains(g.title()))for(Row c:groupClaims(g.title()))tree.add(new TreeLine(c,g.title(),false));}
-        if(!groupClaims("").isEmpty()){tree.add(new TreeLine(null,"",true));if(!collapsed.contains(""))for(Row c:groupClaims("Ungrouped"))tree.add(new TreeLine(c,"",false));}
+        if(!groupClaims("").isEmpty()){tree.add(new TreeLine(null,"",true));if(!collapsed.contains(""))for(Row c:groupClaims(""))tree.add(new TreeLine(c,"",false));}
     }
     private int mapPixelX(int x){return mapX+mapW/2+(x-cx)*cell-cell/2;}
     private int mapPixelZ(int z){return mapY+mapH/2+(z-cz)*cell-cell/2;}
@@ -167,6 +165,7 @@ final class FactionScreen extends FactionPanel {
         var hits=new ArrayList<String>();for(int i=Math.min(startX,index);i<=Math.max(startX,index);i++)if(i>=0&&i<tree.size()&&!tree.get(i).header)hits.add(tree.get(i).row.ref());applySelection(hits);
     }
     @Override public boolean mouseClicked(double mx,double my,int button){
+        mx-=originX();my-=originY();
         if(page.equals("Territory")&&inMap(mx,my)){
             if(button==2||button==1){panning=true;panX=mx;panY=my;return true;}
             if(button==0){beginSelection();dragging=true;treeDrag=false;startX=chunkX(mx);startZ=chunkZ(my);lastX=startX;lastZ=startZ;selectRect(lastX,lastZ);return true;}
@@ -175,12 +174,13 @@ final class FactionScreen extends FactionPanel {
             int index=treeIndex(mx,my);
             if(index>=0){beginSelection();treeDrag=true;dragging=true;startX=Screen.hasShiftDown()&&anchorIndex>=0?anchorIndex:index;lastX=index;selectTree(index);return true;}
         }
-        return super.mouseClicked(mx,my,button);
+        return super.mouseClicked(mx+originX(),my+originY(),button);
     }
     @Override public boolean mouseDragged(double mx,double my,int button,double dx,double dy){
+        mx-=originX();my-=originY();
         if(panning){int x=(int)((mx-panX)/cell),z=(int)((my-panY)/cell);cx-=x;cz-=z;panX+=x*cell;panY+=z*cell;return true;}
         if(dragging){if(treeDrag){int i=treeIndex(mx,my);if(i>=0){lastX=i;selectTree(i);}}else{lastX=chunkX(Math.clamp(mx,mapX,mapX+mapW-1));lastZ=chunkZ(Math.clamp(my,mapY,mapY+mapH-1));selectRect(lastX,lastZ);}return true;}
-        return super.mouseDragged(mx,my,button,dx,dy);
+        return super.mouseDragged(mx+originX(),my+originY(),button,dx,dy);
     }
     @Override public boolean mouseReleased(double mx,double my,int button){
         if(panning){panning=false;return true;}
@@ -188,28 +188,33 @@ final class FactionScreen extends FactionPanel {
         return super.mouseReleased(mx,my,button);
     }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+        mx-=originX();my-=originY();
         if(page.equals("Territory")){
             if(inMap(mx,my)){cell=Math.clamp(cell+(vertical>0?2:-2),2,32);return true;}
             if(mx>=x2&&mx<x2+rightW){treeOffset=Math.clamp(treeOffset+(vertical<0?3:-3),0,Math.max(0,tree.size()-treeRows));rebuildWidgets();return true;}
         }else if(!items.isEmpty()&&mx>=x1&&mx<x1+leftW){offset=Math.max(0,offset+(vertical<0?rowsPerPage:-rowsPerPage));updateRows();return true;}
-        return super.mouseScrolled(mx,my,horizontal,vertical);
+        return super.mouseScrolled(mx+originX(),my+originY(),horizontal,vertical);
     }
     private int color(Row r){var f=ChatFormatting.getByName(r.data().getOrDefault("color",view.color()));return 0xFF000000|(f==null||f.getColor()==null?0xA48B63:f.getColor());}
+    private void mapFill(GuiGraphics g,int x,int y,int r,int b,int color){
+        x=Math.max(x,mapX);y=Math.max(y,mapY);r=Math.min(r,mapX+mapW);b=Math.min(b,mapY+mapH);
+        if(x<r&&y<b)g.fill(x,y,r,b,color);
+    }
     private void drawTerritory(GuiGraphics g){
         text(g,dimension,x1,39,leftW,MUTED);text(g,view.claimCount()+" chunks / "+view.claimLimit(),x2,39,rightW,TEXT);
-        g.fill(mapX,mapY,mapX+mapW,mapY+mapH,0xFFE3CCA0);
-        g.enableScissor(mapX,mapY,mapX+mapW,mapY+mapH);
-        for(int x=Math.floorMod(mapPixelX(0)-mapX,cell)+mapX;x<mapX+mapW;x+=cell)g.fill(x,mapY,x+1,mapY+mapH,0xFFC4AC82);
-        for(int z=Math.floorMod(mapPixelZ(0)-mapY,cell)+mapY;z<mapY+mapH;z+=cell)g.fill(mapX,z,mapX+mapW,z+1,0xFFC4AC82);
+        mapFill(g,mapX,mapY,mapX+mapW,mapY+mapH,0xFFE3CCA0);
+        
+        for(int x=Math.floorMod(mapPixelX(0)-mapX,cell)+mapX;x<mapX+mapW;x+=cell)mapFill(g,x,mapY,x+1,mapY+mapH,0xFFC4AC82);
+        for(int z=Math.floorMod(mapPixelZ(0)-mapY,cell)+mapY;z<mapY+mapH;z+=cell)mapFill(g,mapX,z,mapX+mapW,z+1,0xFFC4AC82);
         for(Row r:dimensionClaims()){
             int x=mapPixelX(coord(r,"x")),z=mapPixelZ(coord(r,"z"));if(x>=mapX+mapW||z>=mapY+mapH||x+cell<=mapX||z+cell<=mapY)continue;
-            g.fill(x,z,x+cell,z+cell,color(r));if(cell>3){g.fill(x,z,x+cell,z+1,0x552D1D13);g.fill(x,z,x+1,z+cell,0x552D1D13);}
-            if(selected.contains(r.ref())){g.fill(x,z,x+cell,z+cell,0x88FFCF44);g.fill(x,z,x+cell,z+1,0xFFFFE5A0);g.fill(x,z,x+1,z+cell,0xFFFFE5A0);g.fill(x+cell-1,z,x+cell,z+cell,0xFFFFE5A0);g.fill(x,z+cell-1,x+cell,z+cell,0xFFFFE5A0);}
+            mapFill(g,x,z,x+cell,z+cell,color(r));if(cell>3){mapFill(g,x,z,x+cell,z+1,0x552D1D13);mapFill(g,x,z,x+1,z+cell,0x552D1D13);}
+            if(selected.contains(r.ref())){mapFill(g,x,z,x+cell,z+cell,0x88FFCF44);mapFill(g,x,z,x+cell,z+1,0xFFFFE5A0);mapFill(g,x,z,x+1,z+cell,0xFFFFE5A0);mapFill(g,x+cell-1,z,x+cell,z+cell,0xFFFFE5A0);mapFill(g,x,z+cell-1,x+cell,z+cell,0xFFFFE5A0);}
         }
-        if(dragging&&!treeDrag){int x=mapPixelX(Math.min(startX,lastX)),z=mapPixelZ(Math.min(startZ,lastZ)),w=(Math.abs(startX-lastX)+1)*cell,h=(Math.abs(startZ-lastZ)+1)*cell;g.fill(x,z,x+w,z+h,0x33F9BC3C);}
-        g.disableScissor();
+        if(dragging&&!treeDrag){int x=mapPixelX(Math.min(startX,lastX)),z=mapPixelZ(Math.min(startZ,lastZ)),w=(Math.abs(startX-lastX)+1)*cell,h=(Math.abs(startZ-lastZ)+1)*cell;mapFill(g,x,z,x+w,z+h,0x33F9BC3C);}
+        
         text(g,selected.size()+" selected | Drag / Shift / Ctrl",x1,mapY+mapH+4,leftW,TEXT);
-        text(g,"Wheel: zoom  Right drag: pan",x1,mapY+mapH+15,leftW,MUTED);
+        if(journalHeight()>=210)text(g,"Wheel: zoom / Right drag: pan",x1,mapY+mapH+15,leftW,MUTED);
         for(int i=0;i<treeRows&&treeOffset+i<tree.size();i++){
             TreeLine line=tree.get(treeOffset+i);if(line.header)continue;int y=treeY+i*18;
             boolean sel=selected.contains(line.row.ref());g.fill(x2,y,x2+rightW-22,y+16,sel?0xFFE8B94E:0xFFEAD2A3);g.fill(x2+2,y+3,x2+6,y+13,color(line.row));
@@ -217,13 +222,13 @@ final class FactionScreen extends FactionPanel {
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g);if(!page.equals("Territory"))text(g,page,x1,39,leftW,TEXT);
+        frame(g,mx,my);if(!page.equals("Territory"))text(g,page,x1,39,leftW,TEXT);
         if(page.equals("Overview")){
             text(g,view.faction(),x1,51,leftW,TEXT);
             text(g,view.settings().getOrDefault("online","0")+" / "+view.memberCount()+" online",x1,64,leftW,TEXT);
             text(g,view.claimCount()+" / "+view.claimLimit()+" claims",x1,76,leftW,TEXT);
             text(g,view.description(),x1,88,leftW,MUTED);
-            int y=102,limit=height-(height>=190?82:59);for(Row member:view.rows("Members"))if("true".equals(member.data().get("online"))&&y<limit){text(g,member.title()+" | "+member.subtitle(),x1,y,leftW,MUTED);y+=12;}
+            int y=102,limit=journalHeight()-(journalHeight()>=190?82:59);for(Row member:view.rows("Members"))if("true".equals(member.data().get("online"))&&y<limit){text(g,member.title()+" | "+member.subtitle(),x1,y,leftW,MUTED);y+=12;}
             text(g,"Announcements",x2,39,rightW,TEXT);
             var latest=view.rows("Chat").reversed().stream().filter(m->"true".equals(m.data().get("announcement"))).findFirst();
             text(g,latest.map(Row::title).orElse("No announcements"),x2,51,rightW,0xFF994A20);
@@ -233,11 +238,12 @@ final class FactionScreen extends FactionPanel {
         }else if(page.equals("Territory"))drawTerritory(g);
         else if(page.equals("Settings"))text(g,"Journal and faction administration",x2,39,rightW,TEXT);
         else{
+            fieldRule(g,x1,70,leftW);
             text(g,page.equals("Roles")?"Permissions and priority":page.equals("Members")?"Sorted by highest role":"Select an entry",x2,39,rightW,TEXT);
             if(filtered.isEmpty())text(g,"No entries",x1,78,leftW,MUTED);
-            if(page.equals("Roles")){text(g,"Everyone / Members / Outsiders",x2,102,rightW,MUTED);text(g,"Custom roles may follow factions.",x2,114,rightW,MUTED);}
-            text(g,filtered.size()+" entries"+(view.truncated()?" (limited)":""),x2,height-68,rightW,MUTED);
+            if(page.equals("Roles")&&journalHeight()>=190){text(g,"Everyone / Members / Outsiders",x2,102,rightW,MUTED);text(g,"Custom roles may follow factions.",x2,114,rightW,MUTED);}
+            text(g,filtered.size()+" entries"+(view.truncated()?" (limited)":""),x2,journalHeight()-68,rightW,MUTED);
         }
-        super.render(g,mx,my,partial);
+        endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
 }

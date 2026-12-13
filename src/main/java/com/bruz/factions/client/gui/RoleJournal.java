@@ -16,6 +16,7 @@ final class RoleJournal extends FactionPanel {
     private final List<Button> buttons=new ArrayList<>();private List<String> nodes=List.of();
     private Button prev,next;
     RoleJournal(FactionScreen parent,Row role){super("Role / "+role.title(),parent.view);this.parent=parent;this.role=role;this.ref=role.ref();}
+    @Override boolean spread(){return true;}
     boolean universal(){return ref.equals("universal");}
     boolean builtin(){return "true".equals(role.data().get("builtin"));}
     @Override void update(GuiView nextView){
@@ -30,22 +31,22 @@ final class RoleJournal extends FactionPanel {
     private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):view.personalNodes();}
     private boolean admin(String node){return State.adminPattern(node);}
     @Override protected void init(){
-        buttons.clear();int middle=(width+7)/2,x=20,w=middle-x-9,x2=middle+10,w2=width-x2-20;
+        buttons.clear();int middle=bookMiddle(),x=20,w=middle-x-9,x2=middle+10,w2=journalWidth()-x2-20;
         button(x,49,w,19,"Category: "+category,view.can("permission.view"),()->{
             var categories=new TreeSet<String>();for(String n:catalog())categories.add(n.substring(0,n.indexOf('.')));
             var all=new ArrayList<String>();all.add("All");all.addAll(categories);choose("Permission category",all,c->{category=c;offset=0;rebuildWidgets();});
         });
-        EditBox search=new EditBox(font,x,71,w,18,Component.literal("Search"));search.setHint(Component.literal("Search permissions..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
-        rows=Math.max(1,(height-148)/21);
+        EditBox search=field(x,71,w,18,Component.literal("Search"));search.setHint(Component.literal("Search permissions..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
+        rows=Math.max(1,(journalHeight()-148)/21);
         for(int i=0;i<rows;i++){int index=i;buttons.add(button(x,93+i*21,w,19,"",true,()->{if(offset+index<nodes.size())scope(nodes.get(offset+index));}));}
-        int y=height-53,ww=(w-4)/2;
+        int y=journalHeight()-53,ww=(w-4)/2;
         prev=button(x,y,ww,18,"Previous",false,()->{offset=Math.max(0,offset-rows);refreshRows();});next=button(x+ww+4,y,ww,18,"Next",false,()->{offset+=rows;refreshRows();});
         button(x2,y,w2,18,"Back",true,this::onClose);
         if(!universal()){
-            button(x2,71,w2,19,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
+            button(x2,65,w2,17,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
             if(!builtin()){
-                button(x2,94,w2,19,"Automatic faction links",view.isOwner(),this::links);
-                button(x2,117,w2,19,"Role settings",view.isOwner(),()->choose("Role settings",List.of("Rename","Duplicate","Make default","Delete","Confirm pending","Cancel pending"),this::manage));
+                button(x2,84,w2,17,"Automatic faction links",view.isOwner(),this::links);
+                button(x2,103,w2,17,"Role settings",view.isOwner(),()->choose("Role settings",List.of("Rename","Duplicate","Make default","Delete"),this::manage));
             }
         }
         search.setResponder(v->{query=v;offset=0;refreshRows();});refreshRows();
@@ -95,20 +96,19 @@ final class RoleJournal extends FactionPanel {
             case "Rename"->prompt("Role name",ref,32,v->send("f role rename "+q(ref)+" "+q(v)));
             case "Duplicate"->prompt("New role name","",32,v->send("f role copy "+q(ref)+" "+q(v)));
             case "Make default"->send("f role default "+q(ref));
-            case "Delete"->confirm("Delete role "+ref+"?",()->send("f role delete "+q(ref)));
-            case "Confirm pending"->send("f confirm");
-            case "Cancel pending"->send("f cancel");
+            case "Delete"->send("f role delete "+q(ref));
         }
     }
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){offset=Math.max(0,offset+(vertical<0?rows:-rows));refreshRows();return true;}
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g);int x=(width+7)/2+10,w=width-x-20;
-        text(g,"Permissions",20,37,(width-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,role.subtitle(),x,49,w,MUTED);
-        if(!universal()&&!builtin()){text(g,"Linked factions:",x,143,w,TEXT);text(g,role.data().getOrDefault("links",""),x,155,w,MUTED);if(height>=220)text(g,"Membership grants access dynamically.",x,169,w,MUTED);}
+        frame(g,mx,my);int x=bookMiddle()+10,w=journalWidth()-x-20;
+        text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,role.subtitle(),x,49,w,MUTED);
+        if(!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,125,w,TEXT);text(g,role.data().getOrDefault("links",""),x,137,w,MUTED);if(journalHeight()>=230)text(g,"Membership grants access dynamically.",x,149,w,MUTED);}
+        fieldRule(g,20,89,bookMiddle()-29);
         if(universal())text(g,"No ownership or role checks.",x,72,w,MUTED);
         if(builtin()&&!universal())text(g,"Built-in role; always applicable.",x,105,w,MUTED);
-        if(nodes.isEmpty())text(g,"No visible permissions",20,98,(width-50)/2,MUTED);
-        super.render(g,mx,my,partial);
+        if(nodes.isEmpty())text(g,"No visible permissions",20,98,(journalWidth()-50)/2,MUTED);
+        endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}
 }

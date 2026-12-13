@@ -12,11 +12,11 @@ final class ChoicePanel extends FactionPanel {
     private final List<Button> buttons=new ArrayList<>();private List<String> filtered=List.of();private Button prev,next;
     ChoicePanel(FactionPanel parent,String title,List<String> values,Consumer<String> choice){super(title,parent.view);this.parent=parent;this.values=List.copyOf(values);this.choice=choice;}
     @Override protected void init(){
-        int w=Math.min(width-24,340),x=(width-w)/2;buttons.clear();
-        EditBox search=new EditBox(font,x,35,w,20,Component.literal("Search options"));search.setMaxLength(64);search.setHint(Component.literal("Search options..."));search.setValue(query);addRenderableWidget(search);
-        rowCount=Math.max(1,(height-110)/22);
+        int w=Math.min(journalWidth()-40,340),x=(journalWidth()-w)/2;buttons.clear();
+        EditBox search=field(x,35,w,20,Component.literal("Search options"));search.setMaxLength(64);search.setHint(Component.literal("Search options..."));search.setValue(query);addRenderableWidget(search);
+        rowCount=Math.max(1,(journalHeight()-110)/22);
         for(int i=0;i<rowCount;i++){int index=i;buttons.add(button(x,60+i*22,w,20,"",true,()->{if(offset+index>=filtered.size())return;String v=filtered.get(offset+index);minecraft.setScreen(parent);choice.accept(v);}));}
-        int y=height-45;prev=button(x,y,60,20,"Previous",false,()->{offset=Math.max(0,offset-rowCount);updateRows();});button(x+64,y,w-128,20,"Back",true,this::onClose);next=button(x+w-60,y,60,20,"Next",false,()->{offset+=rowCount;updateRows();});
+        int y=journalHeight()-53;prev=button(x,y,60,20,"Previous",false,()->{offset=Math.max(0,offset-rowCount);updateRows();});button(x+64,y,w-128,20,"Back",true,this::onClose);next=button(x+w-60,y,60,20,"Next",false,()->{offset+=rowCount;updateRows();});
         search.setResponder(value->{query=value;offset=0;updateRows();});updateRows();
     }
     private void updateRows(){
@@ -26,6 +26,6 @@ final class ChoicePanel extends FactionPanel {
         prev.active=offset>0;next.active=offset+rowCount<filtered.size();
     }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){offset=Math.max(0,offset+(vertical<0?rowCount:-rowCount));updateRows();return true;}
-    @Override public void render(GuiGraphics g,int mx,int my,float partial){frame(g);if(filtered.isEmpty())text(g,"No matching options",12,65,width-24,MUTED);super.render(g,mx,my,partial);}
+    @Override public void render(GuiGraphics g,int mx,int my,float partial){frame(g,mx,my);int w=Math.min(journalWidth()-40,340),x=(journalWidth()-w)/2;fieldRule(g,x,55,w);if(filtered.isEmpty())text(g,"No matching options",x,65,w,MUTED);endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);}
     @Override public void onClose(){minecraft.setScreen(parent);}
 }
