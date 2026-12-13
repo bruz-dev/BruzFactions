@@ -7,7 +7,7 @@ Requires Minecraft 1.21.1, NeoForge 21.1.268, Java 21 (including java.desktop fo
 - Fullscreen and minimap overlays only. No claim editing screens, mouse-click handlers, popup menu additions or custom controls.
 - Edge-adjacent visible claims of the same faction, group and dimension are merged into continuous polygons. Ungrouped claims of the same faction also merge with one another.
 - Internal borders are removed, collinear vertices simplified, gaps and enclosed holes preserved. Disconnected components and diagonal-only contacts remain separate polygons.
-- Faction/group colors and labels retained. A merged territory uses a group or faction label; a territory consisting of one named chunk uses that claim name.
+- Faction/group colors and concise labels retained. A merged territory uses a group or faction label; a single ungrouped custom-named claim uses that claim name. Coordinate-based default names are kept out of map labels; hover titles show faction, group and visible chunk count, with the claim name for singleton territories. Fill opacity is reduced and border contrast increased. JourneyMap controls the label font.
 - Privacy is resolved per recipient BEFORE merging. No hidden claim contributes to geometry. Coordinates previously disclosed cannot be recalled.
 - Geometry is rebuilt on faction revision changes, reconnect, dimension transition or explicit refresh; unchanged overlays are not resent.
 
