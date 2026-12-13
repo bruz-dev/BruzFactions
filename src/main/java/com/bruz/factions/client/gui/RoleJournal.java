@@ -45,14 +45,14 @@ final class RoleJournal extends FactionPanel {
             button(x2,71,w2,19,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
             if(!builtin()){
                 button(x2,94,w2,19,"Automatic faction links",view.isOwner(),this::links);
-                button(x2,117,w2,19,"Role settings",view.isOwner(),()->choose("Role settings",List.of("Rename","Duplicate","Make default","Delete"),this::manage));
+                button(x2,117,w2,19,"Role settings",view.isOwner(),()->choose("Role settings",List.of("Rename","Duplicate","Make default","Delete","Confirm pending","Cancel pending"),this::manage));
             }
         }
         search.setResponder(v->{query=v;offset=0;refreshRows();});refreshRows();
     }
     private void refreshRows(){
         var all=new ArrayList<String>();String last="";
-        for(String n:catalog()){
+        for(String n:new TreeSet<>(catalog())){
             String cat=n.substring(0,n.indexOf('.'));
             if(!category.equals("All")&&!category.equals(cat))continue;
             if(!cat.equals(last)){all.add(cat+".*");last=cat;}all.add(n);
@@ -96,6 +96,8 @@ final class RoleJournal extends FactionPanel {
             case "Duplicate"->prompt("New role name","",32,v->send("f role copy "+q(ref)+" "+q(v)));
             case "Make default"->send("f role default "+q(ref));
             case "Delete"->confirm("Delete role "+ref+"?",()->send("f role delete "+q(ref)));
+            case "Confirm pending"->send("f confirm");
+            case "Cancel pending"->send("f cancel");
         }
     }
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){offset=Math.max(0,offset+(vertical<0?rows:-rows));refreshRows();return true;}
