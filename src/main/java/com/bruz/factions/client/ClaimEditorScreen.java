@@ -67,9 +67,10 @@ final class ClaimEditorScreen extends Screen {
         g.drawString(font,"Claim group (existing group)",x,y+56,0xFFFFFF);
         g.drawString(font,"Visibility",x,y+100,0xFFFFFF);
         super.render(g,mouseX,mouseY,partial);
-        g.drawCenteredString(font,feedback,width/2,y+194,0xD0D0D0);
+        g.drawCenteredString(font,font.plainSubstrByWidth(feedback,Math.max(40,width-20)),width/2,y+194,0xD0D0D0);
         g.drawCenteredString(font,"Place a physical Claim Block to acquire new territory.",width/2,y+207,0xAAAAAA);
     }
+    void result(String value){feedback=value;}
     @Override public void onClose(){minecraft.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}
 }
