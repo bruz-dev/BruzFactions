@@ -34,6 +34,10 @@ public final class FactionClient {
             if(mc.screen instanceof FactionPanel panel)panel.update(view);
             else if(view.open())mc.setScreen(new FactionScreen(view));
         };
+        GuiNetwork.clientChat=chat->{
+            var mc=Minecraft.getInstance();
+            if(mc.screen instanceof FactionPanel panel&&chat.faction().equals(panel.view.settings().get("factionId")))panel.view=panel.view.withChat(chat.rows());
+        };
         NeoForge.EVENT_BUS.addListener(FactionClient::message);
         NeoForge.EVENT_BUS.addListener(FactionClient::tick);
     }
