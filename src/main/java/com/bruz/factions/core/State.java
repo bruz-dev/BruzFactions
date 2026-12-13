@@ -8,7 +8,7 @@ public final class State {
     public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral transport:operate,configure,dock fluid:place,pickup explosive:place,ignite map:view waystone:use,arrive,configure");
     /** Actorless rules are never evaluated through player/rank permissions. */
     public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland blast:resistance");
-    public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban role:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
+    public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban role:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:motd log:view");
     private static final Map<String,String> UNIVERSAL_WILDCARDS=new HashMap<>();
     public static final Set<String> ALL = new TreeSet<>();
     static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); for(String n:UNIVERSAL)UNIVERSAL_WILDCARDS.put(n,n.substring(0,n.indexOf('.'))+".*"); }
@@ -17,6 +17,10 @@ public final class State {
     public static String name(String s){if(!s.matches("[A-Za-z0-9_-]{1,32}") || Set.of("here","everyone","members","outsiders","universal").contains(key(s)))throw fail("Use 1–32 letters, digits, underscores or hyphens; reserved names are not allowed.");return s;}
     public static IllegalArgumentException fail(String s){return new IllegalArgumentException(s);}
     public static void require(boolean b,String s){if(!b)throw fail(s);}
+    public static String factionName(String s){
+        require(s!=null&&s.matches("[A-Za-z0-9_-](?:[A-Za-z0-9_ -]{0,30}[A-Za-z0-9_-])?")&&!Set.of("here","everyone","members","outsiders","universal").contains(key(s)),"Use 1–32 letters, digits, underscores, hyphens or internal spaces; no leading/trailing spaces or reserved names.");
+        return s;
+    }
     public static String id(){return UUID.randomUUID().toString();}
     public int schema=1;
     public Map<String,Faction> factions=new LinkedHashMap<>();
@@ -32,6 +36,7 @@ public final class State {
         public String id=State.id(),name,owner,description="",tag="",color="white",recruitment="invite",visibility="public",motd="",defaultRank;
         public int limit=-1;
         public boolean legacyMemberAccess=true;
+        public int defaultsVersion;
         public Map<String,Integer> builtinPriorities=new HashMap<>();
         public String mapVisibility="private";
         public Map<String,Set<String>> members=new LinkedHashMap<>();
@@ -59,7 +64,7 @@ public final class State {
         for(var e:scope.rules.entrySet()){
             Set<String> catalog=e.getKey().equals("universal")?UNIVERSAL:ALL;
             var nodes=e.getValue().nodes;
-            nodes.keySet().removeIf(n->n.startsWith("entity.")||n.startsWith("item."));
+            nodes.keySet().removeIf(n->n.startsWith("entity.")||n.startsWith("item.")||n.equals("communication.announce"));
             for(var old:new ArrayList<>(nodes.entrySet()))if(old.getKey().startsWith("rank.")){nodes.putIfAbsent("role."+old.getKey().substring(5),old.getValue());nodes.remove(old.getKey());}
             for(var rule:new ArrayList<>(nodes.entrySet()))if(rule.getKey().endsWith(".*")){
                 for(String n:catalog)if(matches(rule.getKey(),n))nodes.putIfAbsent(n,rule.getValue());
@@ -80,19 +85,35 @@ public final class State {
         for(String id:role.automaticFactions){Faction foreign=factions.get(id);if(foreign!=null&&foreign!=f)people.addAll(foreign.members.keySet());}
         return people.size();
     }
-    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();for(Faction f:factions.values()){expandLegacy(f);f.groups.values().forEach(State::expandLegacy);require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();expandLegacy(c);require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");require(c.group==null||f.groups.containsKey(c.group),"Orphan group");require(c.radius==0||c.radius==2,"Invalid claim radius");if(c.radius==2){require(c.anchorX!=null&&c.anchorZ!=null,"Missing large claim anchor");Claim center=claim(c.dimension,c.physicalX()>>4,c.physicalZ()>>4);require(center!=null&&center.radius==2&&center.sameAnchor(c)&&center.faction.equals(c.faction),"Invalid large claim anchor");require(Math.abs((c.x>>4)-(c.physicalX()>>4))<=2&&Math.abs((c.z>>4)-(c.physicalZ()>>4))<=2,"Claim outside anchor footprint");if(center==c)for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){Claim part=claim(c.dimension,(c.x>>4)+dx,(c.z>>4)+dz);require(part!=null&&part.radius==2&&part.sameAnchor(c)&&part.faction.equals(c.faction),"Incomplete large claim footprint");}}}}
+    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();for(Faction f:factions.values()){expandLegacy(f);seedDefaults(f);f.groups.values().forEach(State::expandLegacy);require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();expandLegacy(c);require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");require(c.group==null||f.groups.containsKey(c.group),"Orphan group");require(c.radius==0||c.radius==2,"Invalid claim radius");if(c.radius==2){require(c.anchorX!=null&&c.anchorZ!=null,"Missing large claim anchor");Claim center=claim(c.dimension,c.physicalX()>>4,c.physicalZ()>>4);require(center!=null&&center.radius==2&&center.sameAnchor(c)&&center.faction.equals(c.faction),"Invalid large claim anchor");require(Math.abs((c.x>>4)-(c.physicalX()>>4))<=2&&Math.abs((c.z>>4)-(c.physicalZ()>>4))<=2,"Claim outside anchor footprint");if(center==c)for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){Claim part=claim(c.dimension,(c.x>>4)+dx,(c.z>>4)+dz);require(part!=null&&part.radius==2&&part.sameAnchor(c)&&part.faction.equals(c.faction),"Incomplete large claim footprint");}}}}
     public Faction factionOf(String p){return membership.get(p);}
     public Faction faction(String n){Faction f=byName.get(key(n));if(f==null)f=factions.get(n);require(f!=null,"Unknown faction: "+n);return f;}
     public Faction own(String p){Faction f=factionOf(p);require(f!=null,"You are not in a faction.");return f;}
-    public Faction create(String n,String owner){name(n);require(factionOf(owner)==null,"Already in a faction.");require(!byName.containsKey(key(n)),"Faction name already exists.");Faction f=new Faction();f.name=n;f.owner=owner;f.legacyMemberAccess=false;seedDefaults(f);Rank r=new Rank("default");r.priority=20;f.ranks.put(r.id,r);f.defaultRank=r.id;f.members.put(owner,new LinkedHashSet<>(Set.of(r.id)));factions.put(f.id,f);rebuild();return f;}
-    private static void seedDefaults(Faction f){
-        for(String node:TERRITORY){
-            setRule(f,f,"everyone",node,Set.of("waystone.use","waystone.arrive").contains(node)?"allow":"deny");
-            setRule(f,f,"members",node,"allow");
-        }
-        setRule(f,f,"members","location.view","allow");
+    public Faction create(String n,String owner){factionName(n);require(factionOf(owner)==null,"Already in a faction.");require(!byName.containsKey(key(n)),"Faction name already exists.");Faction f=new Faction();f.name=n;f.owner=owner;f.legacyMemberAccess=false;seedDefaults(f);Rank r=new Rank("default");r.priority=20;f.ranks.put(r.id,r);f.defaultRank=r.id;f.members.put(owner,new LinkedHashSet<>(Set.of(r.id)));factions.put(f.id,f);rebuild();return f;}
+    public static String baseline(String subject,String node){
+        if(subject.equals("everyone")&&TERRITORY.contains(node))return Set.of("waystone.use","waystone.arrive").contains(node)?"allow":"deny";
+        if(subject.equals("members")&&ALL.contains(node))return TERRITORY.contains(node)||node.equals("location.view")?"allow":"deny";
+        if(subject.equals("universal")&&UNIVERSAL.contains(node))return universalDefault(node)?"allow":"deny";
+        return null;
     }
-    public void rename(Faction f,String n){name(n);require(!byName.containsKey(key(n))||byName.get(key(n))==f,"Name already exists.");f.name=n;rebuild();}
+    private static void seedDefaults(Faction f){
+        if(f.defaultsVersion>=1)return;
+        for(String subject:List.of("everyone","members","universal")){
+            Rule rule=f.rules.computeIfAbsent(subject,k->new Rule());
+            for(String node:subject.equals("universal")?UNIVERSAL:ALL){
+                String value=baseline(subject,node);if(value!=null)rule.nodes.putIfAbsent(node,value);
+            }
+        }
+        f.defaultsVersion=1;
+    }
+    public static void resetRules(Faction f,Rules scope,String subject){
+        scope.rules.remove(subject);
+        if(scope!=f)return;
+        Rule rule=new Rule();
+        for(String n:subject.equals("universal")?UNIVERSAL:ALL){String value=baseline(subject,n);if(value!=null)rule.nodes.put(n,value);}
+        if(!rule.nodes.isEmpty())scope.rules.put(subject,rule);
+    }
+    public void rename(Faction f,String n){factionName(n);require(!byName.containsKey(key(n))||byName.get(key(n))==f,"Name already exists.");f.name=n;rebuild();}
     public void join(Faction f,String p,boolean force){require(factionOf(p)==null,"Already in a faction.");require(force||!f.bans.contains(p),"You are banned from that faction.");require(force||f.recruitment.equals("open")||f.recruitment.equals("invite")&&f.invites.contains(p),"Recruitment is closed or invitation required.");f.invites.remove(p);f.members.put(p,new LinkedHashSet<>(Set.of(f.defaultRank)));rebuild();}
     public void removeMember(Faction f,String p){require(f.members.containsKey(p),"Not a member.");require(!f.owner.equals(p),"Transfer ownership first.");f.members.remove(p);rebuild();}
     public void transfer(Faction f,String p){require(f.members.containsKey(p),"Target must be a member.");f.owner=p;}
@@ -179,7 +200,7 @@ public final class State {
         require(universalPattern(node),"Unknown universal node: "+node);
         require(Set.of("allow","deny","unset").contains(value),"Invalid state.");
         Rule rule=scope.rules.computeIfAbsent("universal",k->new Rule());
-        for(String exact:UNIVERSAL)if(matches(node,exact)){if(value.equals("unset"))rule.nodes.remove(exact);else rule.nodes.put(exact,value);}
+        for(String exact:UNIVERSAL)if(matches(node,exact)){if(value.equals("unset")){if(scope instanceof Faction)rule.nodes.put(exact,baseline("universal",exact));else rule.nodes.remove(exact);}else rule.nodes.put(exact,value);}
         if(rule.nodes.isEmpty())scope.rules.remove("universal");
     }
     /** Nearest scope wins; exact beats wildcard within a scope. No owner bypass. */
@@ -217,7 +238,7 @@ public final class State {
         return value==null?universalDefault(node):value.equals("allow");
     }
     public Decision universal(Claim c,String node,boolean explain){return universal(factions.get(c.faction),c,null,node,explain);}
-    public static void setRule(Faction f,Rules scope,String s,String n,String value){require(!s.equals("universal"),"Use universal rules.");validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());for(String exact:ALL)if(matches(n,exact)){if(value.equals("unset"))r.nodes.remove(exact);else r.nodes.put(exact,value);}}
+    public static void setRule(Faction f,Rules scope,String s,String n,String value){require(!s.equals("universal"),"Use universal rules.");validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());for(String exact:ALL)if(matches(n,exact)){if(value.equals("unset")){String base=scope==f?baseline(s,exact):null;if(base==null)r.nodes.remove(exact);else r.nodes.put(exact,base);}else r.nodes.put(exact,value);}}
     public Decision decision(Faction f,Claim c,String p,String n,boolean explain){return decision(f,c,c==null||c.group==null?null:f.groups.get(c.group),p,n,explain);}
     public Decision decision(Faction f,Claim c,Group g,String p,String n,boolean explain){
         if(n.startsWith("entity.")||n.startsWith("item."))return new Decision(true,"Unrestricted",List.of());

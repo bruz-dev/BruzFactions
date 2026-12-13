@@ -19,30 +19,18 @@ public final class GuiNetwork {
     private static final Gson JSON=new Gson();
     private static final int LIMIT=128, MAX_JSON=220000;
     public static Consumer<GuiView> clientView=v->{};
-    public static Consumer<ChatView> clientChat=v->{};
-    public record ChatView(String faction,List<Row> rows){}
     private record Request(int tick,long revision,String scope){}
     private static final Map<UUID,Request> requests=new HashMap<>();
     static void forget(UUID player){requests.remove(player);}
-    static void clear(){requests.clear();JournalChat.clear();}
+    static void clear(){requests.clear();}
     private GuiNetwork(){}
     public record ViewPacket(String json) implements CustomPacketPayload {
         public static final Type<ViewPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"faction_view"));
         public static final StreamCodec<RegistryFriendlyByteBuf,ViewPacket> CODEC=StreamCodec.composite(ByteBufCodecs.stringUtf8(MAX_JSON),ViewPacket::json,ViewPacket::new);
         @Override public Type<ViewPacket> type(){return TYPE;}
     }
-    public record ChatPacket(String json) implements CustomPacketPayload {
-        public static final Type<ChatPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"journal_chat"));
-        public static final StreamCodec<RegistryFriendlyByteBuf,ChatPacket> CODEC=StreamCodec.composite(ByteBufCodecs.stringUtf8(64000),ChatPacket::json,ChatPacket::new);
-        @Override public Type<ChatPacket> type(){return TYPE;}
-    }
-    static void publishChat(ServerPlayer sender,State.Faction faction){
-        var packet=new ChatPacket(JSON.toJson(new ChatView(faction.id,JournalChat.rows(faction.id))));
-        for(var player:sender.getServer().getPlayerList().getPlayers())if(faction.members.containsKey(player.getUUID().toString()))PacketDistributor.sendToPlayer(player,packet);
-    }
     static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("2");registrar.playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
-        registrar.playToClient(ChatPacket.TYPE,ChatPacket.CODEC,(packet,context)->context.enqueueWork(()->clientChat.accept(JSON.fromJson(packet.json(),ChatView.class))));
+        var registrar=event.registrar("3");registrar.playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
         registrar.playToServer(JournalActions.Packet.TYPE,JournalActions.Packet.CODEC,(packet,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)JournalActions.handle(player,packet);}));
     }
     static void send(ServerPlayer player,boolean open){send(player,open,"");}
@@ -131,10 +119,12 @@ public final class GuiNetwork {
         var members=new ArrayList<Row>();
         for(var e:f.members.entrySet()){
             String name=st.playerName(e.getKey());
-            String roles=String.join(", ",e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).sorted(Comparator.comparingInt((State.Rank role)->role.priority).reversed()).map(r->r.name).toList());
+            var assigned=e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).sorted(Comparator.comparingInt((State.Rank role)->role.priority).reversed().thenComparing(r->r.name)).toList();
+            String roles=String.join(", ",assigned.stream().map(r->r.name).toList());
+            String highest=e.getKey().equals(f.owner)?"Owner":assigned.isEmpty()?"Members":assigned.getFirst().name;
             int priority=e.getKey().equals(f.owner)?101:e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).mapToInt(role->role.priority).max().orElse(f.builtinPriority("members"));
             boolean online=player.getServer().getPlayerList().getPlayer(UUID.fromString(e.getKey()))!=null;
-            members.add(row(name,name,(online?"Online":"Offline")+" | "+(e.getKey().equals(f.owner)?"Owner":roles),"roles",roles,"priority",Integer.toString(priority),"online",Boolean.toString(online),"self",Boolean.toString(id.equals(e.getKey())),"owner",Boolean.toString(f.owner.equals(e.getKey()))));
+            members.add(row(name,name,(online?"Online":"Offline")+" | "+(e.getKey().equals(f.owner)?"Owner":roles),"roles",roles,"highestRole",highest,"priority",Integer.toString(priority),"online",Boolean.toString(online),"self",Boolean.toString(id.equals(e.getKey())),"owner",Boolean.toString(f.owner.equals(e.getKey()))));
         }
         members.sort(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed().thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
         settings.put("online",Long.toString(members.stream().filter(row->row.data().get("online").equals("true")).count()));
@@ -184,7 +174,6 @@ public final class GuiNetwork {
         var invites=new ArrayList<Row>();
         if(caps.contains("member.invite"))for(String uid:f.invites)invites.add(row(st.playerName(uid),st.playerName(uid),"Pending invitation"));
         pages.put("Invites",limited(invites));
-        pages.put("Chat",JournalChat.rows(f.id));
         truncated|=members.size()>512||ranks.size()>LIMIT||claims.size()>LIMIT||groups.size()>LIMIT||locations.size()>LIMIT||invites.size()>LIMIT;
         return new GuiView(open,f.name,f.color,f.description,st.playerName(f.owner),owner,f.members.size(),claims.size(),f.limit<0?BruzFactions.store.config.claimLimit:f.limit,caps,settings,pages,policies,view?List.copyOf(State.ALL):List.of(),truncated);
     }

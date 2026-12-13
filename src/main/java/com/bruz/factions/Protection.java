@@ -75,10 +75,10 @@ public final class Protection {
         if(node!=null)e.getAffectedBlocks().removeIf(p->!universal(l,p,node));}
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){if(!(e.getEntity() instanceof ServerPlayer p)||!active())return;String id=p.getUUID().toString();if(!Objects.equals(state().players.put(id,p.getGameProfile().getName()),p.getGameProfile().getName()))store.dirty();var f=state().factionOf(id);if(f!=null&&!f.motd.isBlank())tell(p,f.name+": "+f.motd);}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){UUID id=e.getEntity().getUUID();bypass.remove(id);chat.remove(id);debug.remove(id);lastDenial.remove(id);interactions.remove(id);menus.remove(id);FactionCommands.pending.remove(id.toString());GuiNetwork.forget(id);}
-    static void message(ServerPlayer p,String text,boolean announce){var f=state().own(p.getUUID().toString());JournalChat.add(f.id,p.getGameProfile().getName(),text,announce);GuiNetwork.publishChat(p,f);var color=ChatFormatting.getByName(f.color);if(color==null)color=ChatFormatting.WHITE;
+    static void message(ServerPlayer p,String text){var f=state().own(p.getUUID().toString());var color=ChatFormatting.getByName(f.color);if(color==null)color=ChatFormatting.WHITE;
         var msg=Component.literal("["+f.name+"]").withStyle(color)
-            .append(Component.literal((announce?" [ANNOUNCEMENT] ":" ")+p.getGameProfile().getName()+": "+text).withStyle(ChatFormatting.WHITE));
+            .append(Component.literal(" "+p.getGameProfile().getName()+": "+text).withStyle(ChatFormatting.WHITE));
         for(var target:p.getServer().getPlayerList().getPlayers())if(f.members.containsKey(target.getUUID().toString()))target.sendSystemMessage(msg);}
-    @SubscribeEvent public static void chat(ServerChatEvent e){if(!active()||!chat.contains(e.getPlayer().getUUID()))return;e.setCanceled(true);try{message(e.getPlayer(),e.getRawText(),false);}catch(IllegalArgumentException ex){tell(e.getPlayer(),ex.getMessage());}}
+    @SubscribeEvent public static void chat(ServerChatEvent e){if(!active()||!chat.contains(e.getPlayer().getUUID()))return;e.setCanceled(true);try{message(e.getPlayer(),e.getRawText());}catch(IllegalArgumentException ex){tell(e.getPlayer(),ex.getMessage());}}
     static void tick(MinecraftServer s){if(!pending.isEmpty()){for(Pending p:pending){var c=claim(p.level,p.pos);if(c!=null&&c.physicalX()==p.pos.getX()&&c.y==p.pos.getY()&&c.physicalZ()==p.pos.getZ()&&!matchesAnchor(p.level.getBlockState(p.pos),c)){var area=state().removeFootprint(dim(p.level),p.pos.getX(),p.pos.getY(),p.pos.getZ());if(!area.isEmpty())changed(c.faction,"world","claims","Anchor absent after world update: "+area.size()+" chunks released");}}pending.clear();}}
 }
