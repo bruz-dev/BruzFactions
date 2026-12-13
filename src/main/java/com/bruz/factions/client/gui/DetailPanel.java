@@ -11,6 +11,7 @@ final class DetailPanel extends FactionPanel {
     DetailPanel(FactionScreen parent,String page,Row row){super(page,parent.view);this.parent=parent;this.page=page;this.ref=row.ref();this.row=row;}
     @Override void update(GuiView next){
         parent.view=next;
+        if(!next.member()&&!page.equals("Directory")){minecraft.setScreen(parent);return;}
         if(!page.equals("Settings")){var found=next.rows(page).stream().filter(r->r.ref().equals(ref)).findFirst();if(found.isEmpty()){minecraft.setScreen(parent);return;}row=found.get();}
         super.update(next);
     }
@@ -27,18 +28,18 @@ final class DetailPanel extends FactionPanel {
             case "Directory"->{add(a,"Join faction",!view.member(),()->send("f join "+target));if("true".equals(row.data().get("invited")))add(a,"Decline invite",true,()->send("f invite decline "+target));}
             case "Members"->{
                 boolean other=!"true".equals(row.data().get("self"))&&!"true".equals(row.data().get("owner"));
-                choices(a,"Assign rank",owner,"f rank assign "+target+" ",names("Ranks"));
-                choices(a,"Remove rank",owner,"f rank unassign "+target+" ",names("Ranks"));
+                choices(a,"Assign role",owner,"f role assign "+target+" ",names("Ranks"));
+                choices(a,"Remove role",owner,"f role unassign "+target+" ",Arrays.stream(row.data().getOrDefault("roles","").split(", ")).filter(n->!n.isBlank()).toList());
                 destructive(a,"Kick member",other&&view.can("member.kick"),"f kick "+target);
                 destructive(a,"Ban player",other&&view.can("member.ban"),"f ban "+target);
                 destructive(a,"Transfer ownership",owner&&other,"f transfer "+target);
             }
             case "Ranks"->{
-                edit(a,"Rename",owner,"f rank rename "+target+" ",row.title(),32);
-                edit(a,"Priority",owner,"f rank priority "+target+" ",row.data().getOrDefault("priority","40"),3);
-                edit(a,"Duplicate rank",owner,"f rank copy "+target+" ","",32);
-                add(a,"Set default rank",owner,()->send("f rank default "+target));
-                destructive(a,"Delete rank",owner,"f rank delete "+target);
+                edit(a,"Rename",owner,"f role rename "+target+" ",row.title(),32);
+                edit(a,"Priority",owner,"f role priority "+target+" ",row.data().getOrDefault("priority","40"),3);
+                edit(a,"Duplicate role",owner,"f role copy "+target+" ","",32);
+                add(a,"Set default role",owner,()->send("f role default "+target));
+                destructive(a,"Delete role",owner,"f role delete "+target);
             }
             case "Claims"->{
                 edit(a,"Rename claim",view.can("claim.configure"),"f claim rename "+target+" ",row.title(),32);
@@ -82,15 +83,15 @@ final class DetailPanel extends FactionPanel {
     }
     private List<String> colors(){return List.of("white","gray","dark_gray","black","red","dark_red","gold","yellow","green","dark_green","aqua","dark_aqua","blue","dark_blue","light_purple","dark_purple");}
     @Override protected void init(){
-        var actions=actions();int columns=2,w=(width-28)/columns,rows=Math.max(1,(height-119)/24),per=rows*columns;
+        var actions=actions();int columns=2,w=(width-48)/columns,rows=Math.max(1,(height-119)/24),per=rows*columns;
         offset=Math.min(offset,Math.max(0,((actions.size()-1)/per)*per));
-        for(int i=0;i<per&&offset+i<actions.size();i++){Action a=actions.get(offset+i);button(10+(i%columns)*(w+8),73+(i/columns)*24,w,21,a.name,a.enabled,a.run);}
-        int y=height-44,ww=(width-26)/5;
-        button(5,y,ww,20,"Back",true,this::onClose);
-        button(5+(ww+4),y,ww,20,"Prev",offset>0,()->{offset-=per;rebuildWidgets();});
-        button(5+(ww+4)*2,y,ww,20,"Next",offset+per<actions.size(),()->{offset+=per;rebuildWidgets();});
-        button(5+(ww+4)*3,y,ww,20,"Confirm",true,()->send("f confirm"));
-        button(5+(ww+4)*4,y,ww,20,"Cancel",true,()->send("f cancel"));
+        for(int i=0;i<per&&offset+i<actions.size();i++){Action a=actions.get(offset+i);button(20+(i%columns)*(w+8),73+(i/columns)*24,w,21,a.name,a.enabled,a.run);}
+        int y=height-53,ww=(width-56)/5;
+        button(20,y,ww,20,"Back",true,this::onClose);
+        button(20+(ww+4),y,ww,20,"Prev",offset>0,()->{offset-=per;rebuildWidgets();});
+        button(20+(ww+4)*2,y,ww,20,"Next",offset+per<actions.size(),()->{offset+=per;rebuildWidgets();});
+        button(20+(ww+4)*3,y,ww,20,"Confirm",true,()->send("f confirm"));
+        button(20+(ww+4)*4,y,ww,20,"Cancel",true,()->send("f cancel"));
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g);text(g,row.title(),10,36,width-20,accent());text(g,row.subtitle(),10,48,width-20,TEXT);
