@@ -36,8 +36,36 @@ final class RolePermissionPanel extends FactionPanel {
         if(universal())return view.policies().getOrDefault(scope,List.of()).stream().filter(p->p.node().equals(n)).findFirst().map(GuiView.Policy::explicit).orElse("unset");
         return view.rows("Rules").stream().filter(r->subject.equals(r.data().get("subject"))&&n.equals(r.data().get("node"))).findFirst().map(r->r.data().get("state")).orElse("unset");
     }
+    private String encodedState(com.bruz.factions.gui.GuiView.Row row,Collection<String> catalog,String key,String n){
+        int index=new ArrayList<>(new TreeSet<>(catalog)).indexOf(n);
+        String data=row.data().getOrDefault(key,"");
+        if(index<0||index>=data.length())return "Unknown";
+        return switch(data.charAt(index)){case 'a'->"allow";case 'd'->"deny";case 'u'->"unset";default->"Unknown";};
+    }
+    private String regionState(List<com.bruz.factions.gui.GuiView.Row> regions){
+        Collection<String> catalog=universal()?State.UNIVERSAL:State.TERRITORY;
+        String key=universal()?"mechanicStates":"permissionStates";
+        var states=new HashSet<String>();
+        for(var row:regions)for(String n:catalog)if(State.matches(node,n))states.add(encodedState(row,catalog,key,n));
+        if(states.isEmpty()||states.contains("Unknown"))return "Unknown";
+        return states.size()==1?states.iterator().next():"Mixed";
+    }
     private String state(){
-        if(multi())return "Select";
+        if(multi()){
+            var regions=view.rows("Claims").stream().filter(row->claims.contains(row.ref())).toList();
+            return regions.size()==claims.size()?regionState(regions):"Unknown";
+        }
+        if(!scope.equals("faction")&&(universal()||subject.equals("everyone"))){
+            var row=view.rows(scope.startsWith("group ")?"Groups":"Claims").stream().filter(r->scope.equals(r.data().get("scope"))).findFirst();
+            if(row.isPresent()&&row.get().data().containsKey("permissionStates"))return regionState(List.of(row.get()));
+        }
+        if(scope.equals("faction")&&!universal()){
+            var role=view.rows("Roles").stream().filter(r->subject.equals(r.data().get("subject"))).findFirst();
+            if(role.isPresent()&&role.get().data().containsKey("permissionStates")){
+                var values=State.ALL.stream().filter(n->State.matches(node,n)).map(n->encodedState(role.get(),State.ALL,"permissionStates",n)).distinct().toList();
+                return values.size()==1?values.getFirst():"Mixed";
+            }
+        }
         if(!loaded())return "Loading";
         var states=(universal()?State.UNIVERSAL:State.ALL).stream().filter(n->State.matches(node,n)).map(this::explicit).distinct().toList();
         if(!universal()&&"true".equals(view.settings().get("policyRuleLimit"))&&(states.isEmpty()||states.contains("unset")))return "Unknown";

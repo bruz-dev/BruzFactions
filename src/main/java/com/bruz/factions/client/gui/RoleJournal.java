@@ -29,7 +29,7 @@ final class RoleJournal extends FactionPanel {
     boolean builtin(){return "true".equals(role.data().get("builtin"));}
     @Override void update(GuiView nextView){
         parent.view=nextView;
-        if(!nextView.member()){minecraft.setScreen(parent);return;}
+        if(!nextView.member()||!nextView.can("permission.view")){minecraft.setScreen(parent);return;}
         if(!multi()&&(regional()||!universal())){
             var found=nextView.rows(regional()?regionPage:"Roles").stream().filter(r->r.ref().equals(ref)).findFirst();
             if(found.isEmpty()){minecraft.setScreen(parent);return;}role=found.get();

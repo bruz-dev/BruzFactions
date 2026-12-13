@@ -66,6 +66,15 @@ public final class GuiNetwork {
         return new Row(ref,title,detail,data);
     }
     private static List<Row> limited(List<Row> rows){return List.copyOf(rows.subList(0,Math.min(LIMIT,rows.size())));}
+    // One character per sorted permission node avoids large per-region rule snapshots.
+    private static String permissionStates(State.Rules scope,String subject,Collection<String> catalog){
+        var rule=scope.rules.get(subject);var out=new StringBuilder();
+        for(String node:new TreeSet<>(catalog)){
+            String value=rule==null?"unset":rule.nodes.getOrDefault(node,"unset");
+            out.append(value.equals("allow")?'a':value.equals("deny")?'d':'u');
+        }
+        return out.toString();
+    }
     private static List<Policy> policy(State st,State.Faction f,State.Claim c,State.Group g,State.Rules scope){
         var out=new ArrayList<Policy>();var rule=scope.rules.get("universal");
         for(String node:State.UNIVERSAL){
@@ -133,12 +142,12 @@ public final class GuiNetwork {
         var ranks=new ArrayList<Row>();
         for(String builtin:List.of("everyone","members","outsiders")){
             int count=builtin.equals("everyone")?st.players.size():builtin.equals("members")?f.members.size():Math.max(0,st.players.size()-f.members.size());
-            ranks.add(row(builtin,builtin,"Priority "+f.builtinPriority(builtin)+" | "+count+" players","priority",Integer.toString(f.builtinPriority(builtin)),"builtin","true","count",Integer.toString(count),"subject",builtin));
+            ranks.add(row(builtin,builtin,"Priority "+f.builtinPriority(builtin)+" | "+count+" players","priority",Integer.toString(f.builtinPriority(builtin)),"builtin","true","count",Integer.toString(count),"subject",builtin,"permissionStates",permissionStates(f,builtin,State.ALL)));
         }
         for(var r:f.ranks.values()){
             int count=st.roleCount(f,r);
             String links=String.join(", ",r.automaticFactions.stream().map(st.factions::get).filter(Objects::nonNull).map(other->other.name).toList());
-            ranks.add(row(r.name,r.name,"Priority "+r.priority+" | "+count+" players"+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority),"count",Integer.toString(count),"links",links,"subject","role "+quote(r.name),"builtin","false"));
+            ranks.add(row(r.name,r.name,"Priority "+r.priority+" | "+count+" players"+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority),"count",Integer.toString(count),"links",links,"subject","role "+quote(r.name),"builtin","false","permissionStates",permissionStates(f,"rank:"+r.id,State.ALL)));
         }
         ranks.sort(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed().thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
         pages.put("Roles",limited(ranks));pages.put("Ranks",limited(ranks.stream().filter(row->!"true".equals(row.data().get("builtin"))).toList()));
@@ -150,14 +159,14 @@ public final class GuiNetwork {
         for(var c:claims)if(c.group!=null)counts.merge(c.group,1L,Long::sum);
         for(var g:f.groups.values()){
             String scope="group "+quote(g.name);
-            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility,"priority",Integer.toString(g.priority)));
+            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility,"priority",Integer.toString(g.priority),"permissionStates",permissionStates(g,"everyone",State.TERRITORY),"mechanicStates",permissionStates(g,"universal",State.UNIVERSAL)));
             if(view&&groups.size()<=LIMIT)scopes.add(row(scope,g.name,"Claim group"));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,null,g,g,scope,settings,pages,policies);
         }
         for(var c:claims){
             var g=c.group==null?null:f.groups.get(c.group);
             String scope="claim "+quote(c.ref());
-            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"anchor",c.x+" "+c.y+" "+c.z,"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
+            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"permissionStates",permissionStates(c,"everyone",State.TERRITORY),"mechanicStates",permissionStates(c,"universal",State.UNIVERSAL),"anchor",c.x+" "+c.y+" "+c.z,"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
             if(view&&claimRows.size()<=LIMIT)scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,c,g,c,scope,settings,pages,policies);
         }

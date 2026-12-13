@@ -29,8 +29,9 @@ final class FactionScreen extends FactionPanel {
     private List<Row> online(){return view.rows("Members").stream().filter(m->"true".equals(m.data().get("online"))).toList();}
     private int overviewBottom(){return journalHeight()-53;}
     private int announceRows(){return Math.max(1,(overviewBottom()-51)/DOUBLE_ROW);}
-    private int onlineStart(){return journalHeight()>=220?104:92;}
-    private int onlineRows(){return Math.max(1,(overviewBottom()-ROW-onlineStart()-2)/ROW);}
+    private int onlineStart(){return journalHeight()>=220?104:87;}
+    private int onlineStep(){return journalHeight()<205?18:ROW;}
+    private int onlineRows(){return Math.max(1,(overviewBottom()-ROW-onlineStart()-2)/onlineStep());}
     private record TreeLine(Row row,String group,boolean header){}
     FactionScreen(GuiView view){super("Faction journal",view);if(!view.member())page="Directory";}
     @Override int bookLeft(){return 67;}
@@ -64,9 +65,9 @@ final class FactionScreen extends FactionPanel {
         centerButton(x2,y,rightW,ROW_H,"Post announcement",view.can("communication.announce"),()->prompt("Announcement","",200,v->{if(!v.isBlank())send("f announce "+v);}));
         announcementOffset=clampOffset(announcementOffset,announcements().size(),announceRows());
         scrollList(x2,51,rightW,announceRows()*DOUBLE_ROW,announceRows(),()->announcements().size(),()->announcementOffset,v->announcementOffset=v);
-        if(overviewBottom()-ROW>=onlineStart()+ROW){
+        if(overviewBottom()-ROW>=onlineStart()+onlineStep()){
             onlineOffset=clampOffset(onlineOffset,online().size(),onlineRows());
-            scrollList(x1,onlineStart(),leftW,onlineRows()*ROW,onlineRows(),()->online().size(),()->onlineOffset,v->onlineOffset=v);
+            scrollList(x1,onlineStart(),leftW,onlineRows()*onlineStep(),onlineRows(),()->online().size(),()->onlineOffset,v->onlineOffset=v);
         }
     }
     private void settings(){
@@ -254,9 +255,9 @@ final class FactionScreen extends FactionPanel {
             if(descriptionLines==2&&font.width(description)>leftW){String first=font.plainSubstrByWidth(description,leftW);int space=first.lastIndexOf(' ');if(space>0)first=first.substring(0,space);text(g,first,x1,descriptionY,leftW,MUTED);text(g,description.substring(first.length()).stripLeading(),x1,descriptionY+11,leftW,MUTED);}
             else text(g,description,x1,descriptionY,leftW,MUTED);
             var online=online();onlineOffset=clampOffset(onlineOffset,online.size(),Math.max(1,onlineRows()));
-            if(online.isEmpty()&&overviewBottom()-ROW>=onlineStart()+ROW)text(g,"No players online",x1+5,onlineStart()+6,leftW-BAR-10,MUTED);
-            for(int i=0;i<onlineRows()&&overviewBottom()-ROW>=onlineStart()+ROW&&onlineOffset+i<online.size();i++){
-                Row member=online.get(onlineOffset+i);int y=onlineStart()+i*ROW;listCard(g,x1,y,leftW-BAR-2,ROW_H,false,false);text(g,member.title(),x1+6,y+6,leftW-BAR-14,TEXT);
+            if(online.isEmpty()&&overviewBottom()-ROW>=onlineStart()+onlineStep())text(g,"No players online",x1+5,onlineStart()+6,leftW-BAR-10,MUTED);
+            for(int i=0;i<onlineRows()&&overviewBottom()-ROW>=onlineStart()+onlineStep()&&onlineOffset+i<online.size();i++){
+                Row member=online.get(onlineOffset+i);int y=onlineStart()+i*onlineStep();listCard(g,x1,y,leftW-BAR-2,onlineStep()-3,false,false);text(g,member.title(),x1+6,y+(onlineStep()-8)/2-1,leftW-BAR-14,TEXT);
             }
             text(g,"Announcements",x2,39,rightW,TEXT);
             var announcements=announcements();announcementOffset=clampOffset(announcementOffset,announcements.size(),announceRows());
