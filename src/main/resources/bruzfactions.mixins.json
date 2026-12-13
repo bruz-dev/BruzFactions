@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.bruz.factions.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ExplosionMixin",
+    "HopperMixin",
+    "FluidMixin",
+    "DestroyMixin",
+    "MenuMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

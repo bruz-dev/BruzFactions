@@ -1,0 +1,4 @@
+PASS: 36 core regression checks
+PASS: Java syntax parsed for 11 source files (not dependency type checking)
+PASS: 9 JSON files parsed
+Full NeoForge build: NOT RUN (dependency downloads unavailable).

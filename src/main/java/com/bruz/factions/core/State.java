@@ -1,0 +1,92 @@
+package com.bruz.factions.core;
+
+import java.util.*;
+import java.util.function.Predicate;
+
+/** Server-thread-confined model. No Minecraft dependencies. */
+public final class State {
+    public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate entity:interact,damage,mount,leash item:use,pickup,drop machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral automation:break,place,transfer,interact transport:operate,configure,dock fluid:place,pickup,transfer explosive:place,ignite");
+    public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban rank:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
+    public static final Set<String> ALL = new TreeSet<>();
+    static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); }
+    static Set<String> nodes(String input) { var out=new TreeSet<String>(); for(String s:input.split(" ")) {var p=s.split(":");for(String n:p[1].split(","))out.add(p[0]+"."+n);}return Collections.unmodifiableSet(out); }
+    public static String key(String s){return s.toLowerCase(Locale.ROOT);}
+    public static String name(String s){if(!s.matches("[A-Za-z0-9_-]{1,32}") || Set.of("here","everyone","members","outsiders").contains(key(s)))throw fail("Use 1–32 letters, digits, underscores or hyphens; reserved names are not allowed.");return s;}
+    public static IllegalArgumentException fail(String s){return new IllegalArgumentException(s);}
+    public static void require(boolean b,String s){if(!b)throw fail(s);}
+    public static String id(){return UUID.randomUUID().toString();}
+    public int schema=1;
+    public Map<String,Faction> factions=new LinkedHashMap<>();
+    public Map<String,Map<Long,Claim>> claims=new HashMap<>();
+    public Map<String,String> players=new LinkedHashMap<>();
+    public List<Audit> audit=new ArrayList<>();
+    private transient Map<String,Faction> membership=new HashMap<>();
+    private transient Map<String,Faction> byName=new HashMap<>();
+    public static class Rules { public Map<String,Rule> rules=new LinkedHashMap<>(); }
+    public static class Rule { public Integer priority; public Map<String,String> nodes=new TreeMap<>(); }
+    public static class Rank { public String id=State.id(), name; public int priority=40; public Rank(){} public Rank(String n){name=n;} }
+    public static class Faction extends Rules {
+        public String id=State.id(),name,owner,description="",tag="",color="white",recruitment="invite",visibility="public",motd="",defaultRank;
+        public int limit=-1;
+        public Map<String,Set<String>> members=new LinkedHashMap<>();
+        public Set<String> invites=new LinkedHashSet<>(), bans=new LinkedHashSet<>();
+        public Map<String,Rank> ranks=new LinkedHashMap<>();
+        public Map<String,Group> groups=new LinkedHashMap<>();
+        public Map<String,Location> locations=new LinkedHashMap<>();
+        public Rank rank(String n){return find(ranks.values(),r->r.name.equalsIgnoreCase(n),"Unknown rank: "+n);}
+        public Group group(String n){return find(groups.values(),g->g.name.equalsIgnoreCase(n),"Unknown group: "+n);}
+        public Location location(String n){return find(locations.values(),g->g.name.equalsIgnoreCase(n),"Unknown location: "+n);}
+        public Set<String> roles(String p){return members.getOrDefault(p,Set.of());}
+    }
+    public static class Group extends Rules { public String id=State.id(), name,color="white"; }
+    public static class Claim extends Rules { public String faction,dimension,name="",group; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} }
+    public static class Location { public String id=State.id(),name,dimension,description=""; public int x,y,z; }
+    public record Audit(long time,String faction,String actor,String category,String message){}
+    public record Decision(boolean allowed,String source,List<String> trace){}
+    record Candidate(String source,int priority,int scope,int specificity,boolean allowed){}
+    static <T> T find(Collection<T> items,Predicate<T> match,String error){return items.stream().filter(match).findFirst().orElseThrow(()->fail(error));}
+    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();for(Faction f:factions.values()){require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");require(c.group==null||f.groups.containsKey(c.group),"Orphan group");}}
+    public Faction factionOf(String p){return membership.get(p);}
+    public Faction faction(String n){Faction f=byName.get(key(n));if(f==null)f=factions.get(n);require(f!=null,"Unknown faction: "+n);return f;}
+    public Faction own(String p){Faction f=factionOf(p);require(f!=null,"You are not in a faction.");return f;}
+    public Faction create(String n,String owner){name(n);require(factionOf(owner)==null,"Already in a faction.");require(!byName.containsKey(key(n)),"Faction name already exists.");Faction f=new Faction();f.name=n;f.owner=owner;Rank r=new Rank("default");r.priority=20;f.ranks.put(r.id,r);f.defaultRank=r.id;f.members.put(owner,new LinkedHashSet<>(Set.of(r.id)));factions.put(f.id,f);rebuild();return f;}
+    public void rename(Faction f,String n){name(n);require(!byName.containsKey(key(n))||byName.get(key(n))==f,"Name already exists.");f.name=n;rebuild();}
+    public void join(Faction f,String p,boolean force){require(factionOf(p)==null,"Already in a faction.");require(force||!f.bans.contains(p),"You are banned from that faction.");require(force||f.recruitment.equals("open")||f.recruitment.equals("invite")&&f.invites.contains(p),"Recruitment is closed or invitation required.");f.invites.remove(p);f.members.put(p,new LinkedHashSet<>(Set.of(f.defaultRank)));rebuild();}
+    public void removeMember(Faction f,String p){require(f.members.containsKey(p),"Not a member.");require(!f.owner.equals(p),"Transfer ownership first.");f.members.remove(p);rebuild();}
+    public void transfer(Faction f,String p){require(f.members.containsKey(p),"Target must be a member.");f.owner=p;}
+    public void delete(Faction f){require(owned(f).isEmpty(),"Remove all physical claims before disbanding.");factions.remove(f.id);rebuild();}
+    public static long pack(int x,int z){return (x&0xffffffffL)|((long)z<<32);}
+    public Claim claim(String dim,int x,int z){var map=claims.get(dim);return map==null?null:map.get(pack(x,z));}
+    public List<Claim> owned(Faction f){return claims.values().stream().flatMap(m->m.values().stream()).filter(c->c.faction.equals(f.id)).sorted(Comparator.comparing(Claim::ref)).toList();}
+    public Claim resolve(Faction f,String ref,String dim,int x,int z){Claim c=null;if(ref.equalsIgnoreCase("here"))c=claim(dim,x,z);else {String[] p=ref.split(" ");if(p.length==3){try{c=claim(p[0],Integer.parseInt(p[1]),Integer.parseInt(p[2]));}catch(NumberFormatException e){throw fail("Invalid chunk coordinates.");}}else if(f!=null)c=owned(f).stream().filter(v->!v.name.isEmpty()&&v.name.equalsIgnoreCase(ref)).findFirst().orElse(null);}
+        require(c!=null&&(f==null||c.faction.equals(f.id)),"Claim not found or not owned by your faction.");return c;}
+    public Claim addClaim(Faction f,String dim,int x,int y,int z,int defaultLimit){require(claim(dim,x>>4,z>>4)==null,"Chunk already claimed.");require(owned(f).size()<(f.limit<0?defaultLimit:f.limit),"Claim limit reached.");Claim c=new Claim();c.faction=f.id;c.dimension=dim;c.x=x;c.y=y;c.z=z;claims.computeIfAbsent(dim,k->new HashMap<>()).put(c.chunk(),c);return c;}
+    public Claim removeAnchor(String dim,int x,int y,int z){Claim c=claim(dim,x>>4,z>>4);if(c==null||c.x!=x||c.y!=y||c.z!=z)return null;claims.get(dim).remove(c.chunk());return c;}
+    public void log(String f,String actor,String category,String msg){audit.add(new Audit(System.currentTimeMillis(),f,actor,category,msg));if(audit.size()>10000)audit.subList(0,1000).clear();}
+    public String playerName(String p){return players.getOrDefault(p,p);}
+    public String player(String n){if(players.containsKey(n))return n;return players.entrySet().stream().filter(e->e.getValue().equalsIgnoreCase(n)).map(Map.Entry::getKey).findFirst().orElseThrow(()->fail("Unknown player (must have joined server): "+n));}
+    public static boolean matches(String pattern,String node){return pattern.equals(node)||pattern.endsWith(".*")&&node.startsWith(pattern.substring(0,pattern.length()-1));}
+    public static void validateNode(String n){require(ALL.stream().anyMatch(x->matches(n,x)),"Unknown permission node: "+n);}
+    public static boolean adminPattern(String n){return ADMIN.stream().anyMatch(x->matches(n,x));}
+    public static boolean internal(String s){return s.equals("members")||s.startsWith("rank:");}
+    public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(s.startsWith("player:"))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return s.equals("everyone")?0:10;}
+    public static void setRule(Faction f,Rules scope,String s,String n,String value){validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());if(value.equals("unset"))r.nodes.remove(n);else r.nodes.put(n,value);}
+    public Decision decision(Faction f,Claim c,String p,String n,boolean explain){return decision(f,c,c==null||c.group==null?null:f.groups.get(c.group),p,n,explain);}
+    public Decision decision(Faction f,Claim c,Group g,String p,String n,boolean explain){
+        if(!ALL.contains(n))return new Decision(false,"Unknown node",List.of());
+        if(f.owner.equals(p))return new Decision(true,"Owner",List.of("Owner: allow"));
+        boolean admin=ADMIN.contains(n), member=f.members.containsKey(p);
+        if(admin&&!member)return new Decision(false,"Not a member",List.of());
+        List<String> subjects=new ArrayList<>();if(!admin)subjects.add("everyone");subjects.add(member?"members":"outsiders");
+        if(member)for(String r:f.roles(p))subjects.add("rank:"+r);
+        if(!admin){subjects.add("player:"+p);Faction foreign=factionOf(p);if(foreign!=null&&foreign!=f){subjects.add("faction:"+foreign.id);for(String r:foreign.roles(p))subjects.add("foreignrank:"+foreign.id+":"+r);}}
+        List<String> trace=explain?new ArrayList<>():List.of(); Candidate best=null;
+        if(!admin&&member)best=new Candidate("Built-in member access",10,0,0,true);
+        if(admin&&member&&n.equals("location.view"))best=new Candidate("Built-in member access",10,0,0,true);
+        if(explain&&best!=null)trace.add(best.source+" priority=10 allow");
+        Rules[] scopes=admin?new Rules[]{f}:new Rules[]{f,g,c};
+        for(int i=0;i<scopes.length;i++){Rules scope=scopes[i];if(scope==null)continue;for(String subject:subjects){Rule rule=scope.rules.get(subject);if(rule==null)continue;int priority=rule.priority==null?defaultPriority(f,subject):rule.priority;String exact=rule.nodes.get(n),wild=rule.nodes.get(n.substring(0,n.indexOf('.'))+".*");String v=exact==null?wild:exact;if(v==null)continue;Candidate a=new Candidate((i==0?"faction":i==1?"group":"claim")+"/"+subject,priority,i,exact==null?0:1,v.equals("allow"));if(explain)trace.add(a.source+" priority="+priority+" "+v+(exact==null?" (wildcard)":""));if(best==null||compare(a,best)>0)best=a;}}
+        return new Decision(best!=null&&best.allowed,best==null?"Default deny":best.source,trace);
+    }
+    static int compare(Candidate a,Candidate b){int x=Integer.compare(a.priority,b.priority);if(x==0)x=Integer.compare(a.scope,b.scope);if(x==0)x=Integer.compare(a.specificity,b.specificity);if(x==0)x=Boolean.compare(!a.allowed,!b.allowed);return x;}
+}

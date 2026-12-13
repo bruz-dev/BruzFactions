@@ -1,0 +1,65 @@
+package com.bruz.factions;
+
+import com.bruz.factions.core.State;
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.server.*;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.registries.*;
+import java.util.*;
+
+@Mod(BruzFactions.ID)
+public final class BruzFactions {
+    public static final String ID="bruzfactions";
+    public static final org.slf4j.Logger LOGGER=LogUtils.getLogger();
+    static final DeferredRegister.Blocks BLOCKS=DeferredRegister.createBlocks(ID);
+    static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
+    public static final DeferredBlock<Block> CLAIM=BLOCKS.register("claimblock",()->new Anchor(BlockBehaviour.Properties.of().strength(3f,6f).sound(SoundType.METAL).requiresCorrectToolForDrops().lightLevel(s->8).pushReaction(PushReaction.BLOCK)));
+    public static final DeferredItem<BlockItem> CLAIM_ITEM=ITEMS.registerSimpleBlockItem("claimblock",CLAIM);
+    static boolean authorizedAnchorRemoval;
+    static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), borders=new HashSet<>(), debug=new HashSet<>();
+    public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
+    void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS))e.accept(CLAIM_ITEM.get());}
+    void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
+    void stopping(ServerStoppingEvent e){flush();}
+    void stopped(ServerStoppedEvent e){store=null;server=null;bypass.clear();chat.clear();borders.clear();debug.clear();Protection.clear();FactionCommands.clear();}
+    void save(LevelEvent.Save e){if(e.getLevel() instanceof ServerLevel l&&l.dimension()==Level.OVERWORLD)flush();}
+    void tick(ServerTickEvent.Post e){if(store==null)return;Protection.tick(e.getServer());if(e.getServer().getTickCount()%200==0)flush();}
+    static void flush(){if(store!=null)try{store.save();}catch(Exception e){LOGGER.error("BruzFactions save failed; state remains dirty",e);}}
+    public static State state(){if(store==null)throw new IllegalStateException("Faction data unavailable");return store.state;}
+    public static String dim(Level l){return l.dimension().location().toString();}
+    public static State.Claim claim(Level l,BlockPos p){return store==null||!(l instanceof ServerLevel)?null:store.state.claim(dim(l),p.getX()>>4,p.getZ()>>4);}
+    public static boolean active(){return store!=null;}
+    public static float blastMultiplier(){return store==null?1:store.config.blastMultiplier;}
+    public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;if((a.getX()>>4)==(b.getX()>>4)&&(a.getZ()>>4)==(b.getZ()>>4))return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
+    public static boolean blockAutomation(Level l,BlockPos a,BlockPos b){return store!=null&&store.config.blockBoundaryAutomation&&boundary(l,a,b);}
+    public static boolean blockFluids(Level l,BlockPos a,BlockPos b){return store!=null&&store.config.blockBoundaryFluids&&boundary(l,a,b);}
+    public static boolean allowed(Entity actor,Level l,BlockPos p,String node){var c=claim(l,p);if(c==null)return true;if(actor instanceof ServerPlayer sp&&sp.hasPermissions(2)&&bypass.contains(sp.getUUID()))return true;if(actor==null)return false;var d=state().decision(state().factions.get(c.faction),c,actor.getUUID().toString(),node,false);return d.allowed();}
+    public static boolean mayDestroy(Entity actor,Level l,BlockPos p){
+        var c=claim(l,p);if(c==null)return true;if(authorizedAnchorRemoval&&l.getBlockState(p).is(CLAIM.get()))return true;
+        if(l.getBlockState(p).is(CLAIM.get()))return actor instanceof ServerPlayer sp&&(sp.hasPermissions(2)&&bypass.contains(sp.getUUID())||state().decision(state().factions.get(c.faction),null,sp.getUUID().toString(),"claim.remove",false).allowed());
+        return allowed(actor,l,p,actor instanceof Player?"block.break":"automation.break");
+    }
+    static void tell(Player p,String s){p.displayClientMessage(Component.literal("[Factions] "+s),false);}
+    public static void changed(String f,String actor,String category,String msg){state().log(f,actor,category,msg);store.dirty();FactionCommands.revision++;}
+    public static final class Anchor extends Block {
+        public Anchor(BlockBehaviour.Properties p){super(p);}
+        @Override protected void onRemove(BlockState old,Level l,BlockPos pos,BlockState next,boolean moving){if(!old.is(next.getBlock())&&l instanceof ServerLevel&&store!=null){Protection.pending.add(new Protection.Pending((ServerLevel)l,pos.immutable()));}super.onRemove(old,l,pos,next,moving);}
+    }
+}

@@ -1,0 +1,26 @@
+package com.bruz.factions.core;
+import java.util.*;
+import static com.bruz.factions.core.State.*;
+/** Standalone regression test suite: no Minecraft runtime or third-party test library. */
+public final class CoreTest {
+    static int checks;
+    static void check(boolean b,String reason){checks++;if(!b)throw new AssertionError(reason);}
+    static void rejected(Runnable r){checks++;try{r.run();throw new AssertionError("Expected rejection");}catch(IllegalArgumentException expected){}}
+    public static void main(String[] args){
+        State s=new State();String a=id(),b=id(),c=id(),d=id();var f=s.create("Ironworks",a);var foreign=s.create("Market",c);
+        rejected(()->s.create("ironworks",d));rejected(()->s.create("Other",a));rejected(()->s.join(f,b,false));f.invites.add(b);s.join(f,b,false);check(s.factionOf(b)==f,"membership index");check(!f.invites.contains(b),"invite consumed");
+        check(s.decision(f,null,a,"claim.create",false).allowed(),"owner admin");check(!s.decision(f,null,b,"claim.create",false).allowed(),"default admin deny");check(s.decision(f,null,b,"block.break",false).allowed(),"member build default");check(!s.decision(f,null,c,"block.break",false).allowed(),"outsider deny");
+        var cl=s.addClaim(f,"minecraft:overworld",-1,64,-17,3);check(s.claim("minecraft:overworld",-1,-2)==cl,"negative coordinates");var nether=s.addClaim(f,"minecraft:the_nether",-1,64,-17,3);check(nether!=cl,"dimension separation");rejected(()->s.addClaim(f,"minecraft:overworld",-2,100,-18,3));var extra=s.addClaim(f,"minecraft:overworld",32,64,0,3);rejected(()->s.addClaim(f,"minecraft:overworld",48,64,0,3));check(s.removeAnchor("minecraft:overworld",-1,65,-17)==null,"exact anchor only");
+        Group g=new Group();g.name="warehouse";f.groups.put(g.id,g);cl.group=g.id;Rank r=new Rank("engineer");r.priority=40;f.ranks.put(r.id,r);f.members.get(b).add(r.id);
+        setRule(f,f,"rank:"+r.id,"container.*","allow");setRule(f,g,"rank:"+r.id,"container.open","deny");check(!s.decision(f,cl,b,"container.open",true).allowed(),"group specificity");setRule(f,cl,"rank:"+r.id,"container.open","allow");check(s.decision(f,cl,b,"container.open",false).allowed(),"claim specificity");
+        setRule(f,cl,"rank:"+r.id,"container.*","deny");check(s.decision(f,cl,b,"container.open",false).allowed(),"exact beats wildcard");setRule(f,cl,"rank:"+r.id,"container.open","unset");check(!s.decision(f,cl,b,"container.open",false).allowed(),"unset inherits wildcard");
+        setRule(f,cl,"player:"+b,"container.open","allow");check(s.decision(f,cl,b,"container.open",false).allowed(),"player priority");cl.rules.get("player:"+b).priority=40;setRule(f,cl,"rank:"+r.id,"container.open","deny");check(!s.decision(f,cl,b,"container.open",false).allowed(),"deny tie");
+        setRule(f,f,"faction:"+foreign.id,"container.open","allow");check(s.decision(f,cl,c,"container.open",false).allowed(),"foreign faction sharing");s.rename(foreign,"Traders");check(s.decision(f,cl,c,"container.open",false).allowed(),"stable faction reference");
+        setRule(f,f,"rank:"+r.id,"member.invite","allow");check(s.decision(f,cl,b,"member.invite",false).allowed(),"internal administrative delegation");rejected(()->setRule(f,g,"rank:"+r.id,"member.kick","allow"));rejected(()->setRule(f,f,"faction:"+foreign.id,"member.kick","allow"));rejected(()->setRule(f,f,"everyone","unknown.node","allow"));
+        Rank foreignRank=foreign.ranks.get(foreign.defaultRank);setRule(f,g,"foreignrank:"+foreign.id+":"+foreignRank.id,"machine.use","allow");check(s.decision(f,cl,c,"machine.use",false).allowed(),"foreign rank");foreignRank.name="renamed";check(s.decision(f,cl,c,"machine.use",false).allowed(),"stable rank reference");
+        rejected(()->s.removeMember(f,a));rejected(()->s.delete(f));s.transfer(f,b);check(s.decision(f,null,b,"faction.configure",false).allowed(),"ownership transfer");s.removeMember(f,a);check(s.factionOf(a)==null,"leave index");
+        check(s.removeAnchor(cl.dimension,cl.x,cl.y,cl.z)==cl,"anchor removal");check(s.claim(cl.dimension,-1,-2)==null,"release on removal");check(s.claim(nether.dimension,-1,-2)==nether,"other dimension unaffected");s.rebuild();
+        check(pack(-1,0)!=pack(0,-1)&&pack(Integer.MIN_VALUE,Integer.MAX_VALUE)!=pack(Integer.MAX_VALUE,Integer.MIN_VALUE),"chunk packing");
+        System.out.println("PASS: "+checks+" core regression checks");
+    }
+}
