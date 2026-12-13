@@ -33,12 +33,12 @@ public final class BruzFactions {
     public static final DeferredBlock<Block> CLAIM=BLOCKS.register("claimblock",()->new Anchor(BlockBehaviour.Properties.of().strength(3f,6f).sound(SoundType.METAL).requiresCorrectToolForDrops().lightLevel(s->8).pushReaction(PushReaction.BLOCK)));
     public static final DeferredItem<BlockItem> CLAIM_ITEM=ITEMS.registerSimpleBlockItem("claimblock",CLAIM);
     static boolean authorizedAnchorRemoval;
-    static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), borders=new HashSet<>(), debug=new HashSet<>();
+    static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), debug=new HashSet<>();
     public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
     void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS))e.accept(CLAIM_ITEM.get());}
     void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
     void stopping(ServerStoppingEvent e){flush();}
-    void stopped(ServerStoppedEvent e){store=null;server=null;bypass.clear();chat.clear();borders.clear();debug.clear();Protection.clear();FactionCommands.clear();ClaimMapBridge.clear();}
+    void stopped(ServerStoppedEvent e){store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();FactionCommands.clear();ClaimMapBridge.clear();}
     void save(LevelEvent.Save e){if(e.getLevel() instanceof ServerLevel l&&l.dimension()==Level.OVERWORLD)flush();}
     void tick(ServerTickEvent.Post e){if(store==null)return;Protection.tick(e.getServer());ClaimMapBridge.sync.accept(e.getServer());if(e.getServer().getTickCount()%200==0)flush();}
     static void flush(){if(store!=null)try{store.save();}catch(Exception e){LOGGER.error("BruzFactions save failed; state remains dirty",e);}}
@@ -48,13 +48,32 @@ public final class BruzFactions {
     public static boolean active(){return store!=null;}
     public static float blastMultiplier(){return store==null?1:store.config.blastMultiplier;}
     public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;if((a.getX()>>4)==(b.getX()>>4)&&(a.getZ()>>4)==(b.getZ()>>4))return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
-    public static boolean blockAutomation(Level l,BlockPos a,BlockPos b){return store!=null&&store.config.blockBoundaryAutomation&&boundary(l,a,b);}
-    public static boolean blockFluids(Level l,BlockPos a,BlockPos b){return store!=null&&store.config.blockBoundaryFluids&&boundary(l,a,b);}
-    public static boolean allowed(Entity actor,Level l,BlockPos p,String node){var c=claim(l,p);if(c==null)return true;if(actor instanceof ServerPlayer sp&&sp.hasPermissions(2)&&bypass.contains(sp.getUUID()))return true;if(actor==null)return false;var d=state().decision(state().factions.get(c.faction),c,actor.getUUID().toString(),node,false);return d.allowed();}
+    public static boolean universal(Level l,BlockPos p,String node){
+        var c=claim(l,p);return c==null||state().universal(c,node,false).allowed();
+    }
+    public static boolean blockAutomation(Level l,BlockPos a,BlockPos b){
+        return !universal(l,a,"environment.hopper")||!universal(l,b,"environment.hopper");
+    }
+    public static boolean blockPiston(Level l,BlockPos a,BlockPos b){
+        return !universal(l,a,"environment.piston")||!universal(l,b,"environment.piston");
+    }
+    public static boolean blockFluids(Level l,BlockPos a,BlockPos b){
+        return !universal(l,a,"environment.fluid")||!universal(l,b,"environment.fluid");
+    }
+    public static boolean allowed(Entity actor,Level l,BlockPos p,String node){var c=claim(l,p);if(c==null)return true;String turtle=TurtlePolicy.current();
+        if(turtle!=null)return TurtlePolicy.permits(l,p,node);
+        if(actor instanceof net.neoforged.neoforge.common.util.FakePlayer||actor==null){
+            String automation=switch(node){case "block.break"->"automation.break";case "block.place"->"automation.place";case "container.insert","container.extract"->"automation.transfer";default->"automation.interact";};
+            return universal(l,p,automation);
+        }
+        if(actor instanceof ServerPlayer sp&&sp.hasPermissions(2)&&bypass.contains(sp.getUUID()))return true;var d=state().decision(state().factions.get(c.faction),c,actor.getUUID().toString(),node,false);return d.allowed();}
     public static boolean mayDestroy(Entity actor,Level l,BlockPos p){
         var c=claim(l,p);if(c==null)return true;if(authorizedAnchorRemoval&&l.getBlockState(p).is(CLAIM.get()))return true;
-        if(l.getBlockState(p).is(CLAIM.get()))return actor instanceof ServerPlayer sp&&(sp.hasPermissions(2)&&bypass.contains(sp.getUUID())||state().decision(state().factions.get(c.faction),null,sp.getUUID().toString(),"claim.remove",false).allowed());
-        return allowed(actor,l,p,actor instanceof Player?"block.break":"automation.break");
+        if(l.getBlockState(p).is(CLAIM.get()))return TurtlePolicy.current()==null&&!(actor instanceof net.neoforged.neoforge.common.util.FakePlayer)&&actor instanceof ServerPlayer sp&&(sp.hasPermissions(2)&&bypass.contains(sp.getUUID())||state().decision(state().factions.get(c.faction),null,sp.getUUID().toString(),"claim.remove",false).allowed());
+        if(TurtlePolicy.current()!=null)return TurtlePolicy.permits(l,p,"block.break");
+        if(actor==null||actor instanceof net.neoforged.neoforge.common.util.FakePlayer)return universal(l,p,"automation.break");
+        if(!(actor instanceof Player))return universal(l,p,"environment.mob_griefing");
+        return allowed(actor,l,p,"block.break");
     }
     static void tell(Player p,String s){p.displayClientMessage(Component.literal("[Factions] "+s),false);}
     public static void changed(String f,String actor,String category,String msg){state().log(f,actor,category,msg);store.dirty();FactionCommands.revision++;}
