@@ -20,8 +20,8 @@ final class DetailPanel extends FactionPanel {
     private void greedy(List<Action> a,String label,boolean enabled,String command,String initial){add(a,label,enabled,()->prompt(label,initial,256,v->send(command+v.replace('\n',' ').replace('\r',' '))));}
     private void choices(List<Action> a,String label,boolean enabled,String command,List<String> values){add(a,label,enabled,()->choose(label,values,v->send(command+q(v))));}
     private List<String> names(String tab){return view.rows(tab).stream().map(Row::ref).toList();}
-    private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(new PolicyPanel(parent,scope,row.title())));}
-    private void destructive(List<Action> a,String label,boolean enabled,String command){add(a,label,enabled,()->confirm(label+"?",()->send(command)));}
+    private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(page.equals("Claims")||page.equals("Groups")?new RoleJournal(this,row,page):new RoleJournal(parent,new Row("universal","Universal mechanics","Faction-wide environmental and automation rules",Map.of("subject","universal","builtin","true")))));}
+    private void destructive(List<Action> a,String label,boolean enabled,String command){add(a,label,enabled,()->send(command));}
     private List<Action> actions(){
         var a=new ArrayList<Action>();String target=q(row.ref());boolean owner=view.isOwner();
         switch(page){
@@ -47,8 +47,7 @@ final class DetailPanel extends FactionPanel {
                 add(a,"Assign group",view.can("group.modify"),()->choose("Assign group",names("Groups"),g->send("f group add "+q(g)+" "+target)));
                 String group=row.data().getOrDefault("group","");
                 add(a,"Remove from group",view.can("group.modify")&&!group.isBlank(),()->send("f group remove "+q(group)+" "+target));
-                choices(a,"Map visibility",view.can("faction.configure"),"f map visibility claim "+target+" ",List.of("inherit","private","shared","public"));
-                policy(a,row.data().get("scope"));destructive(a,"Unclaim chunk",view.can("claim.remove"),"f unclaim "+target);
+                policy(a,row.data().get("scope"));destructive(a,"2".equals(row.data().get("radius"))?"Unclaim 25 chunks":"Unclaim chunk",view.can("claim.remove"),"f unclaim "+target);
             }
             case "Groups"->{
                 edit(a,"Rename group",view.can("group.modify"),"f group rename "+target+" ",row.title(),32);
@@ -73,7 +72,6 @@ final class DetailPanel extends FactionPanel {
                 choices(a,"Recruitment",configure,"f settings recruitment ",List.of("open","invite","closed"));
                 choices(a,"Directory visibility",configure,"f settings visibility ",List.of("public","private"));
                 choices(a,"Map visibility",configure,"f map visibility ",List.of("private","shared","public"));
-                choices(a,"Chat channel",true,"f chat ",List.of("global","faction"));
                 greedy(a,"Message of the day",view.can("communication.motd"),"f motd ",view.settings().getOrDefault("motd",""));
                 policy(a,"faction");
                 destructive(a,"Leave faction",!owner,"f leave");destructive(a,"Disband faction",owner,"f disband");
@@ -83,20 +81,20 @@ final class DetailPanel extends FactionPanel {
     }
     private List<String> colors(){return List.of("white","gray","dark_gray","black","red","dark_red","gold","yellow","green","dark_green","aqua","dark_aqua","blue","dark_blue","light_purple","dark_purple");}
     @Override protected void init(){
-        var actions=actions();int columns=2,w=(width-48)/columns,rows=Math.max(1,(height-119)/24),per=rows*columns;
-        offset=Math.min(offset,Math.max(0,((actions.size()-1)/per)*per));
-        for(int i=0;i<per&&offset+i<actions.size();i++){Action a=actions.get(offset+i);button(20+(i%columns)*(w+8),73+(i/columns)*24,w,21,a.name,a.enabled,a.run);}
-        int y=height-53,ww=(width-56)/5;
-        button(20,y,ww,20,"Back",true,this::onClose);
-        button(20+(ww+4),y,ww,20,"Prev",offset>0,()->{offset-=per;rebuildWidgets();});
-        button(20+(ww+4)*2,y,ww,20,"Next",offset+per<actions.size(),()->{offset+=per;rebuildWidgets();});
-        button(20+(ww+4)*3,y,ww,20,"Confirm",true,()->send("f confirm"));
-        button(20+(ww+4)*4,y,ww,20,"Cancel",true,()->send("f cancel"));
+        resetLayout();
+        var actions=actions();int columns=2,w=(journalWidth()-48-BAR)/columns,rows=Math.max(1,(journalHeight()-126)/ROW);
+        int totalRows=(actions.size()+columns-1)/columns;
+        offset=clampOffset(offset,totalRows,rows);
+        for(int i=0;i<rows*columns&&offset*columns+i<actions.size();i++){
+            Action a=actions.get(offset*columns+i);rowButton(20+(i%columns)*(w+8),73+(i/columns)*ROW,w,ROW_H,a.name,a.enabled,a.run);
+        }
+        scrollList(20,73,journalWidth()-40,rows*ROW,rows,()->totalRows,()->offset,v->{offset=v;rebuildWidgets();});
+        button(20,journalHeight()-53,journalWidth()-40,ROW_H,"Back",true,this::onClose);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g);text(g,row.title(),10,36,width-20,accent());text(g,row.subtitle(),10,48,width-20,TEXT);
+        frame(g,mx,my);text(g,row.title(),20,36,journalWidth()-40,TEXT);text(g,row.subtitle(),20,48,journalWidth()-40,MUTED);
         String details=page.equals("Settings")?"Recruitment: "+view.settings().get("recruitment")+"  |  Map: "+view.settings().get("mapVisibility"):row.data().getOrDefault("description",row.data().getOrDefault("anchor",""));
-        text(g,details,10,60,width-20,MUTED);super.render(g,mx,my,partial);
+        text(g,details,20,60,journalWidth()-40,MUTED);endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}
 }

@@ -26,7 +26,7 @@ Official references used to check target API signatures and build layout: [NeoFo
 /f perm set faction rank engineer "machine.*" allow
 ```
 
-Steve must first have joined the server and then accept with `/f join Ironworks`. Place a Claim Block to claim its entire chunk. The first faction owner can do so immediately; ordinary members need `claim.create` granted. Craft it with 4 iron ingots, 4 redstone dust and 1 emerald, or test with `/give @s bruzfactions:claimblock`. Destroying the actual anchor through an eligible explosion removes the claim after world updates settle (next tick). Authorized users may also remove it directly or use `/f unclaim here` (loaded anchor only). The item is recoverable when normally mined with a pickaxe.
+Steve must first have joined the server and then accept with `/f join Ironworks`. Place a Claim Block to claim its entire chunk. The first faction owner can do so immediately; ordinary members need `claim.create` granted. Craft it with 4 iron ingots, 4 redstone dust and 1 emerald, or test with `/give @s bruzfactions:claimblock`. Destroying the actual anchor through an eligible explosion removes the claim after world updates settle (next tick). Authorized users may also remove it directly or use `/f unclaim here` (loaded anchor only). The item is recoverable when normally mined with a pickaxe. A Large Claim Block (`bruzfactions:large_claimblock`) is crafted from nine Claim Blocks in a 3×3 grid. It claims 25 chunks in a centered 5×5 square, with atomic overlap and capacity validation. Its shared anchor releases all 25 chunks when removed.
 
 ## Configuration and data
 
@@ -57,3 +57,9 @@ Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory
 - `src/test` — offline Java-only tests.
 
 Read `docs/GUI.md`, `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/JOURNEYMAP.md`, `docs/TESTING.md` before deployment.
+
+New factions seed explicit Everyone denies for territorial actions except waystone.use and waystone.arrive, and Members allows for all territorial nodes plus location.view. Existing faction rule sets are preserved; entity and item permission nodes are removed from all scopes. Waystone permissions are modeled but a dedicated Waystones integration is not implemented in this revision.
+
+Scaling: claim ownership is indexed by faction; membership and names update incrementally, and physical footprint operations inspect at most 25 chunks. Real-player permission checks use a bounded per-tick cache, invalidated on every mutation. JourneyMap updates rotate four players per tick and reuse visibility-filtered geometry; updates may take several seconds under load. Periodic saves serialize on the server thread, then write immutable compact JSON on one dedicated worker with no accumulating queue. World saves, backups, restores and shutdown wait for prior writes. Existing GUI snapshot limits remain. The standalone regression suite includes a 600-player / 15,000-chunk fixture; actual modpack load testing is still required.
+
+Individual permissions are available under Members. Offline usernames bind to the actual UUID on first subsequent login; no player membership or prior server visit is required. Explicit territorial precedence is claim > group > global, irrespective of numeric priority. Global individual entries are owner-managed and do not grant faction administration.

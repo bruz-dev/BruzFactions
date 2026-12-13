@@ -19,37 +19,25 @@ public final class GuiNetwork {
     private static final Gson JSON=new Gson();
     private static final int LIMIT=128, MAX_JSON=220000;
     public static Consumer<GuiView> clientView=v->{};
-    public static Consumer<ChatView> clientChat=v->{};
-    public record ChatView(String faction,List<Row> rows){}
     private record Request(int tick,long revision,String scope){}
     private static final Map<UUID,Request> requests=new HashMap<>();
     static void forget(UUID player){requests.remove(player);}
-    static void clear(){requests.clear();JournalChat.clear();}
+    static void clear(){requests.clear();}
     private GuiNetwork(){}
     public record ViewPacket(String json) implements CustomPacketPayload {
         public static final Type<ViewPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"faction_view"));
         public static final StreamCodec<RegistryFriendlyByteBuf,ViewPacket> CODEC=StreamCodec.composite(ByteBufCodecs.stringUtf8(MAX_JSON),ViewPacket::json,ViewPacket::new);
         @Override public Type<ViewPacket> type(){return TYPE;}
     }
-    public record ChatPacket(String json) implements CustomPacketPayload {
-        public static final Type<ChatPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"journal_chat"));
-        public static final StreamCodec<RegistryFriendlyByteBuf,ChatPacket> CODEC=StreamCodec.composite(ByteBufCodecs.stringUtf8(64000),ChatPacket::json,ChatPacket::new);
-        @Override public Type<ChatPacket> type(){return TYPE;}
-    }
-    static void publishChat(ServerPlayer sender,State.Faction faction){
-        var packet=new ChatPacket(JSON.toJson(new ChatView(faction.id,JournalChat.rows(faction.id))));
-        for(var player:sender.getServer().getPlayerList().getPlayers())if(faction.members.containsKey(player.getUUID().toString()))PacketDistributor.sendToPlayer(player,packet);
-    }
     static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("2");registrar.playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
-        registrar.playToClient(ChatPacket.TYPE,ChatPacket.CODEC,(packet,context)->context.enqueueWork(()->clientChat.accept(JSON.fromJson(packet.json(),ChatView.class))));
+        var registrar=event.registrar("3");registrar.playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
         registrar.playToServer(JournalActions.Packet.TYPE,JournalActions.Packet.CODEC,(packet,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)JournalActions.handle(player,packet);}));
     }
     static void send(ServerPlayer player,boolean open){send(player,open,"");}
     static void send(ServerPlayer player,boolean open,String scope){
         int tick=player.getServer().getTickCount();
         var previous=requests.get(player.getUUID());
-        if(previous!=null&&previous.revision==FactionCommands.revision&&tick-previous.tick<2&&!open&&Objects.equals(previous.scope,scope)){
+        if(previous!=null&&tick-previous.tick<2&&previous.revision==FactionCommands.revision&&Objects.equals(previous.scope,scope)){
             BruzFactions.tell(player,"GUI refresh throttled. Use Refresh again.");return;
         }
         requests.put(player.getUUID(),new Request(tick,FactionCommands.revision,scope));
@@ -66,6 +54,15 @@ public final class GuiNetwork {
         return new Row(ref,title,detail,data);
     }
     private static List<Row> limited(List<Row> rows){return List.copyOf(rows.subList(0,Math.min(LIMIT,rows.size())));}
+    // One character per sorted permission node avoids large per-region rule snapshots.
+    private static String permissionStates(State.Rules scope,String subject,Collection<String> catalog){
+        var rule=scope.rules.get(subject);var out=new StringBuilder();
+        for(String node:new TreeSet<>(catalog)){
+            String value=rule==null?"unset":rule.nodes.getOrDefault(node,"unset");
+            out.append(value.equals("allow")?'a':value.equals("deny")?'d':'u');
+        }
+        return out.toString();
+    }
     private static List<Policy> policy(State st,State.Faction f,State.Claim c,State.Group g,State.Rules scope){
         var out=new ArrayList<Policy>();var rule=scope.rules.get("universal");
         for(String node:State.UNIVERSAL){
@@ -83,9 +80,9 @@ public final class GuiNetwork {
             String subject=commandSubject(st,f,entry.getKey());if(subject==null)continue;
             var rule=entry.getValue();
             for(var node:rule.nodes.entrySet()){
-                if(!State.ALL.stream().anyMatch(n->State.matches(node.getKey(),n)))continue;
+                if(!State.ALL.contains(node.getKey()))continue;
                 if(rows.size()>=256)break;
-                String priority=Integer.toString(rule.priority==null?State.defaultPriority(f,entry.getKey()):rule.priority);
+                String priority=Integer.toString(State.permissionPriority(f,scope,entry.getKey(),rule));
                 rows.add(row(subject+" "+node.getKey(),FactionCommands.subjectLabel(f,entry.getKey()),node.getKey()+" | "+node.getValue()+" | priority "+priority,
                     "subject",subject,"node",node.getKey(),"state",node.getValue(),"priority",priority));
             }
@@ -99,6 +96,7 @@ public final class GuiNetwork {
             case "everyone","members","outsiders"->parts[0];
             case "rank"->"role "+quote(f.ranks.get(parts[1]).name);
             case "player"->"player "+quote(st.playerName(parts[1]));
+            case "playername"->"individual "+quote(key);
             case "faction"->"faction "+quote(st.factions.get(parts[1]).name);
             case "foreignrank"->"faction "+quote(st.factions.get(parts[1]).name)+" role "+quote(st.factions.get(parts[1]).ranks.get(parts[2]).name);
             default->null;
@@ -109,39 +107,58 @@ public final class GuiNetwork {
         Map<String,List<Row>> pages=new LinkedHashMap<>();Map<String,List<Policy>> policies=new LinkedHashMap<>();
         Map<String,String> settings=new LinkedHashMap<>();Set<String> caps=new TreeSet<>();
         List<Row> directory=new ArrayList<>();
-        for(var other:st.factions.values())if(other.visibility.equals("public")||other.invites.contains(id)||other==f)
+        int directoryCount=0;
+        for(var other:st.factions.values())if(other.visibility.equals("public")||other.invites.contains(id)||other==f){
+            directoryCount++;if(directory.size()>=LIMIT)continue;
             directory.add(row(other.name,other.name,other.members.size()+" members | "+other.recruitment,
-                "invited",Boolean.toString(other.invites.contains(id)),"color",other.color,"description",other==f||other.visibility.equals("public")?other.description:""));
-        pages.put("Directory",limited(directory));boolean truncated=directory.size()>LIMIT;
+                "invited",Boolean.toString(other.invites.contains(id)),"color",other.color,"description",other==f||other.visibility.equals("public")?other.description:""));}
+        pages.put("Directory",limited(directory));boolean truncated=directoryCount>LIMIT;
         if(f==null)return new GuiView(open,"","white","","",false,0,0,0,caps,settings,pages,policies,List.of(),truncated);
         for(String node:State.ADMIN)if(st.decision(f,null,id,node,false).allowed())caps.add(node);
         boolean owner=f.owner.equals(id);
         settings.put("factionId",f.id);settings.put("recruitment",f.recruitment);settings.put("visibility",f.visibility);
         settings.put("mapVisibility",Objects.toString(f.mapVisibility,"private"));settings.put("tag",f.tag);settings.put("motd",f.motd);
         settings.put("chat",BruzFactions.chat.contains(player.getUUID())?"faction":"global");
+        if(caps.contains("permission.view"))settings.put("universalStates",permissionStates(f,"universal",State.UNIVERSAL));
         var members=new ArrayList<Row>();
         for(var e:f.members.entrySet()){
             String name=st.playerName(e.getKey());
-            String roles=String.join(", ",e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).sorted(Comparator.comparingInt((State.Rank role)->role.priority).reversed()).map(r->r.name).toList());
-            int priority=e.getKey().equals(f.owner)?101:e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).mapToInt(role->role.priority).max().orElse(f.builtinPriority("members"));
+            var assigned=e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).sorted(Comparator.comparingInt((State.Rank role)->role.priority).reversed().thenComparing(r->r.name)).toList();
+            String roles=String.join(", ",assigned.stream().map(r->r.name).toList());
+            String highest=e.getKey().equals(f.owner)?"Owner":assigned.isEmpty()||f.builtinPriority("members")>assigned.getFirst().priority?"Members":assigned.getFirst().name;
+            int priority=e.getKey().equals(f.owner)?101:assigned.isEmpty()?f.builtinPriority("members"):Math.max(f.builtinPriority("members"),assigned.getFirst().priority);
             boolean online=player.getServer().getPlayerList().getPlayer(UUID.fromString(e.getKey()))!=null;
-            members.add(row(name,name,(online?"Online":"Offline")+" | "+(e.getKey().equals(f.owner)?"Owner":roles),"roles",roles,"priority",Integer.toString(priority),"online",Boolean.toString(online),"self",Boolean.toString(id.equals(e.getKey())),"owner",Boolean.toString(f.owner.equals(e.getKey()))));
+            members.add(row(name,name,(online?"Online":"Offline")+" | "+(e.getKey().equals(f.owner)?"Owner":roles),"roles",roles,"highestRole",highest,"priority",Integer.toString(priority),"online",Boolean.toString(online),"self",Boolean.toString(id.equals(e.getKey())),"owner",Boolean.toString(f.owner.equals(e.getKey()))));
         }
-        members.sort(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed().thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
+        members.sort(Comparator.comparing((Row row)->!"true".equals(row.data().get("online"))).thenComparing(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed()).thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
         settings.put("online",Long.toString(members.stream().filter(row->row.data().get("online").equals("true")).count()));
         pages.put("Members",List.copyOf(members.subList(0,Math.min(512,members.size()))));
+        if(caps.contains("permission.view")){
+            var individuals=new ArrayList<Row>();
+            for(var entry:f.rules.entrySet())if(State.individualSubject(entry.getKey())){
+                String subject=entry.getKey();var rule=entry.getValue();String name=st.individualLabel(subject,rule);
+                boolean pending=subject.startsWith("playername:");
+                int priority=State.permissionPriority(f,f,subject,rule);
+                individuals.add(row(subject,name,"Priority "+priority+(pending?" | Awaiting login":""),"priority",Integer.toString(priority),"subject","individual "+quote(subject),"permissionStates",permissionStates(f,subject,State.ALL),"pending",Boolean.toString(pending)));
+            }
+            individuals.sort(Comparator.comparing(Row::title,String.CASE_INSENSITIVE_ORDER).thenComparing(Row::ref));
+            pages.put("Individual Permissions",limited(individuals));truncated|=individuals.size()>LIMIT;
+        }
         var ranks=new ArrayList<Row>();
         for(String builtin:List.of("everyone","members","outsiders")){
             int count=builtin.equals("everyone")?st.players.size():builtin.equals("members")?f.members.size():Math.max(0,st.players.size()-f.members.size());
-            ranks.add(row(builtin,builtin,"Priority "+f.builtinPriority(builtin)+" | "+count+" players","priority",Integer.toString(f.builtinPriority(builtin)),"builtin","true","count",Integer.toString(count),"subject",builtin));
+            ranks.add(row(builtin,builtin,"Priority "+f.builtinPriority(builtin)+" | "+count+" players","priority",Integer.toString(f.builtinPriority(builtin)),"builtin","true","count",Integer.toString(count),"subject",builtin,"permissionStates",caps.contains("permission.view")?permissionStates(f,builtin,State.ALL):""));
         }
+        var roleCounts=st.roleCounts(f);
         for(var r:f.ranks.values()){
-            int count=st.roleCount(f,r);
+            int count=roleCounts.getOrDefault(r.id,0);
             String links=String.join(", ",r.automaticFactions.stream().map(st.factions::get).filter(Objects::nonNull).map(other->other.name).toList());
-            ranks.add(row(r.name,r.name,"Priority "+r.priority+" | "+count+" players"+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority),"count",Integer.toString(count),"links",links,"subject","role "+quote(r.name),"builtin","false"));
+            ranks.add(row(r.name,r.name,"Priority "+r.priority+" | "+count+" players"+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority),"count",Integer.toString(count),"links",links,"subject","role "+quote(r.name),"builtin","false","permissionStates",caps.contains("permission.view")?permissionStates(f,"rank:"+r.id,State.ALL):""));
         }
         ranks.sort(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed().thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
-        pages.put("Roles",limited(ranks));pages.put("Ranks",limited(ranks.stream().filter(row->!"true".equals(row.data().get("builtin"))).toList()));
+        var custom=ranks.stream().filter(row->!"true".equals(row.data().get("builtin"))).toList();
+        var visibleRoles=new ArrayList<Row>(ranks.stream().filter(row->"true".equals(row.data().get("builtin"))).toList());visibleRoles.addAll(custom.subList(0,Math.min(LIMIT-3,custom.size())));
+        pages.put("Roles",List.copyOf(visibleRoles));pages.put("Ranks",limited(custom));
         var claims=st.owned(f);var claimRows=new ArrayList<Row>();var groups=new ArrayList<Row>();
         var scopes=new ArrayList<Row>();scopes.add(row("faction","Faction defaults","Applies to all claims"));
         boolean view=caps.contains("permission.view");
@@ -150,16 +167,17 @@ public final class GuiNetwork {
         for(var c:claims)if(c.group!=null)counts.merge(c.group,1L,Long::sum);
         for(var g:f.groups.values()){
             String scope="group "+quote(g.name);
-            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility));
+            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility,"priority",Integer.toString(g.priority),"permissionStates",view?permissionStates(g,"everyone",State.TERRITORY):"","mechanicStates",view?permissionStates(g,"universal",State.UNIVERSAL):""));
             if(view&&groups.size()<=LIMIT)scopes.add(row(scope,g.name,"Claim group"));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,null,g,g,scope,settings,pages,policies);
         }
         for(var c:claims){
             var g=c.group==null?null:f.groups.get(c.group);
             String scope="claim "+quote(c.ref());
-            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name)+" | "+c.mapVisibility,"group",g==null?"":g.name,"scope",scope,"visibility",c.mapVisibility,"anchor",c.x+" "+c.y+" "+c.z,"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
-            if(view&&claimRows.size()<=LIMIT)scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,c,g,c,scope,settings,pages,policies);
+            if(claimRows.size()>=LIMIT)continue;
+            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"permissionStates",view?permissionStates(c,"everyone",State.TERRITORY):"","mechanicStates",view?permissionStates(c,"universal",State.UNIVERSAL):"","anchor",c.physicalX()+" "+c.y+" "+c.physicalZ(),"radius",Integer.toString(c.radius),"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
+            if(view&&claimRows.size()<=LIMIT)scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));
         }
         pages.put("Claims",limited(claimRows));pages.put("Groups",limited(groups));pages.put("Permissions",List.copyOf(scopes));
         var locations=new ArrayList<Row>();
@@ -175,7 +193,6 @@ public final class GuiNetwork {
         var invites=new ArrayList<Row>();
         if(caps.contains("member.invite"))for(String uid:f.invites)invites.add(row(st.playerName(uid),st.playerName(uid),"Pending invitation"));
         pages.put("Invites",limited(invites));
-        pages.put("Chat",JournalChat.rows(f.id));
         truncated|=members.size()>512||ranks.size()>LIMIT||claims.size()>LIMIT||groups.size()>LIMIT||locations.size()>LIMIT||invites.size()>LIMIT;
         return new GuiView(open,f.name,f.color,f.description,st.playerName(f.owner),owner,f.members.size(),claims.size(),f.limit<0?BruzFactions.store.config.claimLimit:f.limit,caps,settings,pages,policies,view?List.copyOf(State.ALL):List.of(),truncated);
     }

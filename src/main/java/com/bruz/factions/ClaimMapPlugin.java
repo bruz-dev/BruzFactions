@@ -22,6 +22,11 @@ public final class ClaimMapPlugin implements IServerPlugin {
     private final Map<UUID,Session> sessions=new HashMap<>();
     private final Map<UUID,Map<String,ServerPolygon>> sent=new HashMap<>();
     private final Map<UUID,Long> revisions=new HashMap<>();
+    private int cursor;
+    private long geometryRevision=-1;
+    private record GeometryKey(Territory territory,List<ClaimOutline.Point> chunks){}
+    private final Map<GeometryKey,List<OverlayPolygon>> geometry=new HashMap<>();
+    private final Map<Territory,List<State.Claim>> territoryIndex=new HashMap<>();
     public String getModId(){return BruzFactions.ID;}
     public void initialize(IServerAPI serverApi){
         api=serverApi.getOverlayApi();
@@ -29,41 +34,56 @@ public final class ClaimMapPlugin implements IServerPlugin {
         ClaimMapBridge.available=true;
         ClaimMapBridge.invalidate=id->{revisions.remove(id);sent.remove(id);};
         ClaimMapBridge.sync=this::tick;
-        ClaimMapBridge.reset=()->{sent.clear();revisions.clear();sessions.clear();};
+        ClaimMapBridge.reset=()->{sent.clear();revisions.clear();sessions.clear();geometry.clear();territoryIndex.clear();geometryRevision=-1;cursor=0;};
     }
     private void tick(MinecraftServer server){
         if(!BruzFactions.active())return;
-        var online=new HashSet<UUID>();
-        for(var p:server.getPlayerList().getPlayers()){
-            UUID id=p.getUUID();online.add(id);
-            if(p.tickCount<40)continue;
+        var players=server.getPlayerList().getPlayers();
+        if(players.isEmpty()){sent.clear();revisions.clear();sessions.clear();cursor=0;geometry.clear();territoryIndex.clear();geometryRevision=-1;return;}
+        long rev=BruzFactions.mapRevision;
+        if(geometryRevision!=rev){geometry.clear();territoryIndex.clear();for(var dim:BruzFactions.state().claims.values())for(var c:dim.values())territoryIndex.computeIfAbsent(new Territory(c.dimension,c.faction,c.group),k->new ArrayList<>()).add(c);geometryRevision=rev;}
+        // Bound polygon rebuilds per tick and rotate fairly through the online roster.
+        int budget=4,visited=0,size=players.size();
+        cursor=Math.floorMod(cursor,size);
+        while(visited<size&&budget>0){
+            ServerPlayer p=players.get(cursor);cursor=(cursor+1)%size;visited++;
+            UUID id=p.getUUID();if(p.tickCount<40)continue;
             var session=new Session(p,p.level().dimension().location().toString());
             if(!session.equals(sessions.put(id,session))){sent.remove(id);revisions.remove(id);}
-            long rev=FactionCommands.revision;
             if(Objects.equals(revisions.get(id),rev))continue;
+            budget--;
             try{refresh(p);revisions.put(id,rev);}catch(RuntimeException e){BruzFactions.LOGGER.warn("Claim overlay sync failed",e);sent.remove(id);revisions.remove(id);}
         }
-        sent.keySet().retainAll(online);revisions.keySet().retainAll(online);sessions.keySet().retainAll(online);
+        if(server.getTickCount()%100==0){
+            var online=new HashSet<UUID>();for(var p:players)online.add(p.getUUID());
+            sent.keySet().retainAll(online);revisions.keySet().retainAll(online);sessions.keySet().retainAll(online);
+        }
     }
     private void refresh(ServerPlayer p){
         var id=p.getUUID();var st=BruzFactions.state();
         Map<String,ServerPolygon> next=new HashMap<>();
         // Visibility is applied before geometric merging; hidden chunks must
         // never contribute to an outsider's fill, outline, tooltip or hole.
-        Map<Territory,List<State.Claim>> territories=new HashMap<>();
-        if(!ClaimMapBridge.disabled.contains(id))for(var dim:st.claims.values())for(var c:dim.values()){
-            if(!st.mapVisible(c,id.toString()))continue;
-            var key=new Territory(c.dimension,c.faction,c.group);
-            territories.computeIfAbsent(key,k->new ArrayList<>()).add(c);
-        }
-        for(var entry:territories.entrySet()){
-            var territory=entry.getKey();var claims=entry.getValue();
-            var f=st.factions.get(territory.faction);
+        String playerId=id.toString();
+        State.Faction member=st.factionOf(playerId);
+        if(!ClaimMapBridge.disabled.contains(id))for(var entry:territoryIndex.entrySet()){
+            var territory=entry.getKey();var allClaims=entry.getValue();
+            var f=st.factions.get(territory.faction);if(f==null)continue;
             var g=territory.group==null?null:f.groups.get(territory.group);
+            String mode=g==null?"inherit":g.mapVisibility;
+            if(mode==null||mode.equals("inherit"))mode=f.mapVisibility;
+            List<State.Claim> claims;
+            if(member==f||"public".equals(mode))claims=allClaims;
+            else if("shared".equals(mode))claims=allClaims.stream().filter(c->st.mapVisible(c,playerId)).toList();
+            else continue;
+            if(claims.isEmpty())continue;
             String key="territory:"+territory.dimension+":"+f.id+":"+(g==null?"ungrouped":g.id);
-            var chunks=claims.stream().map(c->new ClaimOutline.Point(c.x>>4,c.z>>4)).toList();
-            var polygons=ClaimOutline.merge(chunks).stream()
+            var chunks=claims.stream().map(c->new ClaimOutline.Point(c.x>>4,c.z>>4)).sorted(Comparator.comparingInt(ClaimOutline.Point::x).thenComparingInt(ClaimOutline.Point::z)).toList();
+            // Cache only geometry from already visibility-filtered chunks, never a broader set.
+            var geometryKey=new GeometryKey(territory,chunks);var polygons=geometry.get(geometryKey);
+            if(polygons==null){polygons=ClaimOutline.merge(chunks).stream()
                 .map(poly->new OverlayPolygon(ring(poly.outer()),poly.holes().stream().map(ClaimMapPlugin::ring).toList())).toList();
+                if(geometry.size()<128&&chunks.size()<=4096)geometry.put(geometryKey,polygons);}
             var format=ChatFormatting.getByName(g==null?f.color:g.color);
             int color=format==null||format.getColor()==null?0xFFFFFF:format.getColor();
             String label=g==null?f.name:g.name;

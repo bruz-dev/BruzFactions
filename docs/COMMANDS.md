@@ -38,7 +38,6 @@
 /f chat [global|faction]
 /f message <message>
 /f motd [message]
-/f announce <message>
 ```
 
 `/f` and `/f ui` open the native management interface for players; `/f help` remains text help. `/f ui refresh` refreshes an open screen, and `/f ui policy <scope>` requests authorized details for its permission editor. `/f map` prints a local 9×9 chunk map. Private factions are excluded from normal browsing, but physical claims remain discoverable. Colors and tags are saved settings; no scoreboard/nameplate integration is provided. `/f invite list` includes incoming and outgoing invitations. `closed` prevents even invited users from joining. Owner must transfer ownership before leaving. Disbanding requires removing all claims first. Faction communication is sent as server system messages, not signed player chat: the faction title is faction-colored, and there is no extra [Factions] prefix. Administrative access is based on internal faction membership rules; some sensitive actions are owner-only (see below).
@@ -202,3 +201,17 @@ Locations are coordinates, not teleport targets. Audit categories: `faction`, `m
 ```
 
 Admin scopes: `faction <faction>`, `group <faction> <group>`, `claim <claim>`. `bypass` and `debug` require an in-game player. `profile` is a small indexed lookup benchmark, not an MSPT profiler. `repair` reconstructs an existing recorded anchor only in air at its saved position, in a loaded chunk. `transfer` clears claim group/name/permission overrides so the new faction's defaults apply. Confirmations expire after 30 seconds and are invalidated by intervening faction mutations or moving to another chunk/dimension. Metadata restoration only works with identical anchor positions, and creates a pre-restore backup. Use full world backups for disaster recovery.
+
+## Regional permissions
+
+`/f group priority <group> <0-100>` and `/f claim priority <claim> <0-100>` set regional priorities (owner only). Use `/f perm set group <group> everyone <node> <allow|deny|unset>` or `/f perm set claim <claim> everyone <node> <allow|deny|unset>`. Roles are edited at faction scope. Legacy subject-specific regional rules can still be inspected or removed, but new targeted regional writes are rejected.
+
+### Large Claim Block
+
+`bruzfactions:large_claimblock` claims a 5×5 chunk square centered on its placement chunk, consuming 25 claim-limit slots. Placement fails atomically on overlap, insufficient capacity or crossing the world border. Any part resolves to the same physical anchor for unclaim, repair and transfer; the entire footprint is removed/transferred together. Individual chunk names, priorities and group membership remain independently editable.
+
+Faction names permit internal ASCII spaces (1–32 characters), but no leading/trailing spaces. Quote names in commands, e.g. `/f create "Iron Works"`, `/f join "Iron Works"`. Announcements are removed; ordinary CLI faction chat and MOTD remain. Baseline Everyone/Members/Universal unset restores the built-in default.
+
+## Individual permissions
+
+`/f individual list`, `/f individual add <player> <priority>`, `/f individual priority <entry> <priority>`, `/f individual set <entry> <node> <allow|deny|unset>`, `/f individual remove <entry>`; use the quoted entry identifier from list. Usernames need not be in the player database. Edits are owner-only and limited to territorial nodes. Offline reservations bind on login; online accounts bind immediately. The cap is 128 new entries per faction. Regional scopes override all global numeric priorities; numeric regional priorities remain meaningful only for conflicts in the same scope.
