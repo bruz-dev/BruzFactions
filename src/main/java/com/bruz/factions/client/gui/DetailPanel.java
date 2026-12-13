@@ -47,7 +47,6 @@ final class DetailPanel extends FactionPanel {
                 add(a,"Assign group",view.can("group.modify"),()->choose("Assign group",names("Groups"),g->send("f group add "+q(g)+" "+target)));
                 String group=row.data().getOrDefault("group","");
                 add(a,"Remove from group",view.can("group.modify")&&!group.isBlank(),()->send("f group remove "+q(group)+" "+target));
-                choices(a,"Map visibility",view.can("faction.configure"),"f map visibility claim "+target+" ",List.of("inherit","private","shared","public"));
                 policy(a,row.data().get("scope"));destructive(a,"Unclaim chunk",view.can("claim.remove"),"f unclaim "+target);
             }
             case "Groups"->{
@@ -73,7 +72,6 @@ final class DetailPanel extends FactionPanel {
                 choices(a,"Recruitment",configure,"f settings recruitment ",List.of("open","invite","closed"));
                 choices(a,"Directory visibility",configure,"f settings visibility ",List.of("public","private"));
                 choices(a,"Map visibility",configure,"f map visibility ",List.of("private","shared","public"));
-                choices(a,"Chat channel",true,"f chat ",List.of("global","faction"));
                 greedy(a,"Message of the day",view.can("communication.motd"),"f motd ",view.settings().getOrDefault("motd",""));
                 policy(a,"faction");
                 destructive(a,"Leave faction",!owner,"f leave");destructive(a,"Disband faction",owner,"f disband");
@@ -83,13 +81,15 @@ final class DetailPanel extends FactionPanel {
     }
     private List<String> colors(){return List.of("white","gray","dark_gray","black","red","dark_red","gold","yellow","green","dark_green","aqua","dark_aqua","blue","dark_blue","light_purple","dark_purple");}
     @Override protected void init(){
-        var actions=actions();int columns=2,w=(journalWidth()-48)/columns,rows=Math.max(1,(journalHeight()-119)/24),per=rows*columns;
-        offset=Math.min(offset,Math.max(0,((actions.size()-1)/per)*per));
-        for(int i=0;i<per&&offset+i<actions.size();i++){Action a=actions.get(offset+i);button(20+(i%columns)*(w+8),73+(i/columns)*24,w,21,a.name,a.enabled,a.run);}
-        int y=journalHeight()-53,ww=(journalWidth()-48)/3;
-        button(20,y,ww,20,"Back",true,this::onClose);
-        button(20+(ww+4),y,ww,20,"Prev",offset>0,()->{offset-=per;rebuildWidgets();});
-        button(20+(ww+4)*2,y,ww,20,"Next",offset+per<actions.size(),()->{offset+=per;rebuildWidgets();});
+        resetLayout();
+        var actions=actions();int columns=2,w=(journalWidth()-48-BAR)/columns,rows=Math.max(1,(journalHeight()-126)/ROW);
+        int totalRows=(actions.size()+columns-1)/columns;
+        offset=clampOffset(offset,totalRows,rows);
+        for(int i=0;i<rows*columns&&offset*columns+i<actions.size();i++){
+            Action a=actions.get(offset*columns+i);button(20+(i%columns)*(w+8),73+(i/columns)*ROW,w,ROW_H,a.name,a.enabled,a.run);
+        }
+        scrollList(20,73,journalWidth()-40,rows*ROW,rows,()->totalRows,()->offset,v->{offset=v;rebuildWidgets();});
+        button(20,journalHeight()-53,journalWidth()-40,ROW_H,"Back",true,this::onClose);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);text(g,row.title(),20,36,journalWidth()-40,TEXT);text(g,row.subtitle(),20,48,journalWidth()-40,MUTED);

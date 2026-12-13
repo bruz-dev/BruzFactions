@@ -9,11 +9,80 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.IntConsumer;
+import java.util.ArrayList;
+import java.util.List;
 
 abstract class FactionPanel extends Screen {
     protected GuiView view;
     protected String feedback="";
     protected static final int BG=0xFF392419,PANEL=0xFFF1DEB7,LINE=0xFFB99A68,TEXT=0xFF39281D,MUTED=0xFF705C45;
+    static final int ROW=22, ROW_H=20, DOUBLE_ROW=26, BAR=8;
+    private record FieldBounds(EditBox field,int x,int y,int w,int h){}
+    private final List<FieldBounds> fields=new ArrayList<>();
+    private record Scroll(int x,int y,int w,int h,int visible,IntSupplier count,IntSupplier offset,IntConsumer move){
+        int max(){return Math.max(0,count.getAsInt()-visible);}
+        int thumb(){return Math.min(h,Math.max(12,(int)((long)h*visible/Math.max(visible,count.getAsInt()))));}
+        int travel(){return Math.max(0,h-thumb());}
+        int top(){return y+(max()==0?0:(int)Math.round((double)travel()*offset.getAsInt()/max()));}
+        int barX(){return x+w-BAR;}
+        boolean inside(double px,double py){return px>=x&&px<x+w&&py>=y&&py<y+h;}
+    }
+    private final List<Scroll> scrolls=new ArrayList<>();
+    private int draggedBar=-1;private double dragGrab;
+    void resetLayout(){fields.clear();scrolls.clear();}
+    void scrollList(int x,int y,int w,int h,int visible,IntSupplier count,IntSupplier offset,IntConsumer move){
+        scrolls.add(new Scroll(x,y,w,Math.max(1,h),Math.max(1,visible),count,offset,move));
+    }
+    static int clampOffset(int offset,int count,int visible){return Math.clamp(offset,0,Math.max(0,count-visible));}
+    private void drawControls(GuiGraphics g){
+        for(var f:fields){
+            g.fill(f.x,f.y,f.x+f.w,f.y+f.h,0xFF795A3D);
+            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+f.h-1,f.field.isFocused()?0xFF49382B:0xFF382B22);
+            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+2,0xFF231A14);
+            if(f.field.isFocused())g.fill(f.x,f.y+f.h-1,f.x+f.w,f.y+f.h,0xFFE0B66C);
+        }
+        for(var s:scrolls){
+            int x=s.barX(),y=s.y,h=s.h;
+            g.fill(x+2,y,x+6,y+h,0xFFDCC49B);
+            if(s.max()>0){
+                int top=s.top();
+                g.fill(x+1,top,x+7,top+s.thumb(),0xFF977348);
+                g.fill(x+2,top+1,x+3,top+s.thumb()-1,0xFFCAAA73);
+            }
+        }
+    }
+    private void moveBar(Scroll s,double py){
+        if(s.travel()>0)s.move.accept(Math.clamp((int)Math.round((py-s.y-dragGrab)*s.max()/s.travel()),0,s.max()));
+    }
+    boolean scrollClick(double mx,double my,int button){
+        if(button!=0)return false;
+        double x=mx-originX(),y=my-originY();
+        for(int i=0;i<scrolls.size();i++){
+            Scroll s=scrolls.get(i);
+            if(s.max()==0||!s.inside(x,y)||x<s.barX())continue;
+            draggedBar=i;dragGrab=y>=s.top()&&y<s.top()+s.thumb()?y-s.top():s.thumb()/2.0;
+            moveBar(s,y);return true;
+        }
+        return false;
+    }
+    boolean scrollDrag(double my,int button){
+        if(button!=0||draggedBar<0||draggedBar>=scrolls.size())return false;
+        moveBar(scrolls.get(draggedBar),my-originY());return true;
+    }
+    boolean scrollRelease(int button){if(button==0&&draggedBar>=0){draggedBar=-1;return true;}return false;}
+    @Override public boolean mouseClicked(double x,double y,int button){return scrollClick(x,y,button)||super.mouseClicked(x,y,button);}
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){return scrollDrag(y,button)||super.mouseDragged(x,y,button,dx,dy);}
+    @Override public boolean mouseReleased(double x,double y,int button){return scrollRelease(button)||super.mouseReleased(x,y,button);}
+    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+        if(vertical!=0)for(var s:scrolls)if(s.inside(mx-originX(),my-originY())){
+            int next=clampOffset(s.offset.getAsInt()+(int)Math.copySign(Math.max(1,Math.ceil(Math.abs(vertical))),-vertical),s.count.getAsInt(),s.visible);
+            if(next!=s.offset.getAsInt())s.move.accept(next);
+            return true;
+        }
+        return super.mouseScrolled(mx,my,horizontal,vertical);
+    }
     private String clippedText; private int localMouseX,localMouseY;
     FactionPanel(String title,GuiView view){super(Component.literal(title));this.view=view;}
     void update(GuiView next){view=next;rebuildWidgets();}
@@ -72,21 +141,19 @@ abstract class FactionPanel extends Screen {
         }
         int x=l+15;
         text(g,getTitle().getString(),x,20,(spread()?m:r)-x-10,TEXT);
-        if(spread())text(g,"BRUZ / JOURNAL",m+10,20,r-m-23,MUTED);
         g.fill(x,31,spread()?m-8:r-13,32,LINE);
         if(spread())g.fill(m+8,31,r-13,32,LINE);
         int fy=journalHeight()-28;
-        g.fill(x,fy-3,r-13,fy-2,LINE);
-        text(g,feedback.isEmpty()?"Esc: close  /  Faction journal":feedback,x,fy,r-x-13,MUTED);
+        if(!feedback.isEmpty()){g.fill(x,fy-3,r-13,fy-2,LINE);text(g,feedback,x,fy,r-x-13,MUTED);}
     }
-    void endFrame(GuiGraphics g){g.pose().popPose();}
+    void endFrame(GuiGraphics g){drawControls(g);g.pose().popPose();}
     void textTooltip(GuiGraphics g,int mx,int my){if(clippedText!=null)g.renderTooltip(font,Component.literal(clippedText),mx,my);}
     EditBox field(int x,int y,int w,int h,Component label){
-        EditBox box=new EditBox(font,originX()+x,originY()+y,Math.max(1,w),h,label);
-        box.setBordered(false);box.setTextColor(TEXT);box.setTextColorUneditable(MUTED);
+        EditBox box=new EditBox(font,originX()+x+5,originY()+y+(h-8)/2,Math.max(1,w-10),8,label);
+        box.setBordered(false);box.setTextColor(0xFFF9EEDB);box.setTextColorUneditable(0xFFB8A58D);
+        fields.add(new FieldBounds(box,x,y,w,h));
         return box;
     }
-    void fieldRule(GuiGraphics g,int x,int y,int w){g.fill(x,y,x+w,y+1,LINE);}
     Button button(int x,int y,int w,int h,String title,boolean enabled,Runnable action){
         Button b=new FlatButton(originX()+x,originY()+y,Math.max(1,w),h,Component.literal(title),v->action.run(),accent());
         b.active=enabled;b.setTooltip(Tooltip.create(Component.literal(title)));addRenderableWidget(b);return b;
@@ -109,7 +176,7 @@ abstract class FactionPanel extends Screen {
             if(isFocused())g.fill(x,y+h-1,x+w,y+h,0xFFAD793F);
             int ty=lines.length>1&&h>=24?y+4:y+(h-8)/2;
             g.drawString(font,label,x+5,ty,ink,false);
-            if(hover)g.fill(x+5,ty+9,x+5+font.width(label),ty+10,ink);
+            if(active)g.fill(x+5,ty+9,x+5+font.width(label),ty+10,ink);
             if(lines.length>1&&h>=24)g.drawString(font,fit(font,lines[1],Math.max(0,w-10)),x+5,y+15,MUTED,false);
 
         }
@@ -134,7 +201,9 @@ abstract class FactionPanel extends Screen {
             g.fill(xx+2,yy+h-3,xx+w-2,yy+h-2,0xFF4A3527);
             if(selected||hover)g.fill(xx+2,yy+3,xx+4,yy+h-3,0xFFF0D18C);
             var font=net.minecraft.client.Minecraft.getInstance().font;
-            g.drawString(font,fit(font,getMessage().getString(),w-10),xx+6,yy+(h-8)/2,0xFFF5E4BE,false);
+            String label=fit(font,getMessage().getString(),w-10);int ty=yy+(h-8)/2;
+            g.drawString(font,label,xx+6,ty,0xFFF5E4BE,false);
+            g.fill(xx+6,ty+9,xx+6+font.width(label),ty+10,0xFFF5E4BE);
 
         }
     }

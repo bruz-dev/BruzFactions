@@ -22,12 +22,13 @@ public final class CoreTest {
         check(s.mapVisible(cl,b),"members see private claims");
         f.mapVisibility="public";check(s.mapVisible(cl,c),"public visible");
         g.mapVisibility="private";check(!s.mapVisible(cl,c),"group can hide public faction");
-        cl.mapVisibility="public";check(s.mapVisible(cl,c),"individual public override");
-        cl.mapVisibility="shared";check(!s.mapVisible(cl,c),"shared denies without rule");
+        g.mapVisibility="public";check(s.mapVisible(cl,c),"group public override");
+        check(s.mapVisible(extra,c),"ungrouped inherits public faction");
+        g.mapVisibility="shared";check(!s.mapVisible(cl,c),"shared denies without rule");
         setRule(f,cl,"faction:"+foreign.id,"map.view","allow");check(s.mapVisible(cl,c),"explicit sharing");
-        cl.mapVisibility="private";check(!s.mapVisible(cl,c),"private overrides share permission");
-        cl.mapVisibility="inherit";g.mapVisibility="inherit";f.mapVisibility=null;check(!s.mapVisible(cl,c),"legacy absent visibility defaults private");
-        f.mapVisibility="private";check(s.mapVisible(cl,a),"owner sees private claim");
+        g.mapVisibility="private";check(!s.mapVisible(cl,c),"private overrides share permission");
+        g.mapVisibility="inherit";f.mapVisibility=null;check(!s.mapVisible(cl,c),"legacy absent visibility defaults private");
+        f.mapVisibility="private";check(!s.mapVisible(extra,c),"ungrouped inherits private faction");check(s.mapVisible(cl,a),"owner sees private claim");
         check(cl.defaultName().equals("minecraft:overworld/-1,-2"),"dimension and chunk default name");
         check(s.resolve(f,cl.defaultName(),cl.dimension,0,0)==cl,"resolve default name");
         cl.name="mine";check(s.resolve(f,"mine",cl.dimension,0,0)==cl,"renamed claim");

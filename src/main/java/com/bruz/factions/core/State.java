@@ -45,7 +45,7 @@ public final class State {
         public int builtinPriority(String subject){return builtinPriorities.getOrDefault(subject,subject.equals("everyone")?0:10);}
     }
     public static class Group extends Rules { public String id=State.id(), name,color="white"; public String mapVisibility="inherit"; }
-    public static class Claim extends Rules { public String faction,dimension,name="",group; public String mapVisibility="inherit"; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} public String defaultName(){return dimension+"/"+(x>>4)+","+(z>>4);} public String displayName(){return name==null||name.isBlank()?defaultName():name;} }
+    public static class Claim extends Rules { public String faction,dimension,name="",group; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} public String defaultName(){return dimension+"/"+(x>>4)+","+(z>>4);} public String displayName(){return name==null||name.isBlank()?defaultName():name;} }
     public static class Location { public String id=State.id(),name,dimension,description=""; public int x,y,z; }
     public record Audit(long time,String faction,String actor,String category,String message){}
     public record Decision(boolean allowed,String source,List<String> trace){}
@@ -102,8 +102,7 @@ public final class State {
         if(f==null)return false;
         if(f.members.containsKey(player))return true;
         Group g=c.group==null?null:f.groups.get(c.group);
-        String mode=c.mapVisibility;
-        if(mode==null||mode.equals("inherit"))mode=g==null?"inherit":g.mapVisibility;
+        String mode=g==null?"inherit":g.mapVisibility;
         if(mode==null||mode.equals("inherit"))mode=f.mapVisibility;
         if(!"public".equals(mode)&&!"shared".equals(mode))return false;
         return "public".equals(mode)||decision(f,c,player,"map.view",false).allowed();

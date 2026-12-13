@@ -1,29 +1,29 @@
-# Faction management UI — design iteration 1
+# Faction management UI — journal design
 
 The standalone native screen is separate from JourneyMap, which remains display-only. Open with /f, /f ui or the optional Open Factions key mapping under Controls > BruzFactions (unbound by default). /f help still shows text commands. No extra UI library.
 
 ## Design direction
 
-Industrial dark surfaces, faction-colored accents, flat buttons, contextual detail screens, searchable paged lists and shared selection dialogs. No warfare, diplomacy, vehicles or economy. Standard Minecraft widgets retain keyboard navigation and narration. The layout is a first pass rather than final artwork.
+Compact parchment journal, left bookmarks, underlined actions, dark high-contrast input fields, contextual detail screens, searchable lists with mouse wheel and draggable scrollbars. No warfare, diplomacy, vehicles or economy. Standard Minecraft widgets retain keyboard navigation and narration. 
 
-- Overview: faction name, role, member count, claim limit, description, links to directory, invitations and activity.
+- Overview: faction name, role, member count, claim limit, description, links to directory and invitations, plus announcement history and posting (no faction chat in the journal).
 - Members: invite, view roles, assign/remove ranks, kick, ban and transfer ownership.
 - Ranks: create, rename, duplicate, priority, default and delete.
-- Claims: show names/coordinates/group/visibility; rename/reset, assign/remove group, privacy, scoped permissions, unclaim. New claims still require physically placed claim blocks.
+- Claims: show names/coordinates/group; rename/reset, assign/remove group, scoped permissions, unclaim. New claims still require physically placed claim blocks.
 - Groups: create, rename, color, assign claims, privacy, scoped permissions, delete.
 - Permissions: choose faction/group/chunk. Universal tab displays exact nodes with effective state and winning scope, plus explicit value in tooltip. Personal tab displays explicit rules and supports creating/editing/removing rules and changing subject priority. New-rule workflow chooses subject then node then state. All permission writes remain owner-only in the current backend.
 - Locations: create at current position, rename, description, move, delete; no teleportation.
-- Settings: faction name, description, tag, color, recruitment, directory privacy, map privacy, chat, MOTD, leave/disband.
+- Settings: faction name, description, tag, color, recruitment, directory privacy, map privacy, MOTD, leave/disband.
 - Directory: public factions and incoming invitations, create/join/decline.
 - Activity and outgoing invitations: permission-gated lists.
 
-The first version uses explicit refresh plus refresh following UI actions. No background polling. List snapshots are limited to 128 entries per category (selected-scope personal rule list capped at 256); actual claim/member counts remain accurate. Larger factions can use existing commands for omitted entries. Permission data is loaded for the selected scope only. No foreign private claim coordinates are sent. Private invited faction descriptions are omitted. No changes are trusted based on client-side button state. UI actions execute existing Brigadier commands as the actual player. Server responses appear in the footer when delivered as faction system messages and remain in chat. Operations with existing server confirmation requirements still require the Confirm button; destructive UI actions also have a local confirmation prompt.
+The first version uses explicit refresh plus refresh following UI actions. No background polling. List snapshots are limited to 128 entries per category (selected-scope personal rule list capped at 256); actual claim/member counts remain accurate. Larger factions can use existing commands for omitted entries. Permission data is loaded for the selected scope only. No foreign private claim coordinates are sent. Private invited faction descriptions are omitted. No changes are trusted based on client-side button state. UI actions execute existing Brigadier commands as the actual player. Server responses appear in the footer when delivered as faction system messages and remain in chat. Journal actions execute directly; CLI/admin confirmations are retained. Individual chunk visibility overrides have been removed; chunks inherit group or faction visibility.
 
 ## Acceptance checklist
 
 - Client and dedicated server both load; /f and keybind open the appropriate screen.
 - Create/join/leave a faction; check that the directory updates.
-- At GUI scales 1–4, test search, paging, keyboard navigation, dialogs and resizing.
+- At GUI scales 1–4, test search, wheel scrolling, scrollbar dragging, keyboard navigation, dialogs and resizing.
 - Invite and assign ranks; verify non-owners cannot edit ranks or permissions.
 - Rename claim and assign group; JourneyMap updates but gains no interaction.
 - Edit universal rule and verify inherited effective state; personal node and subject selection; edit existing wildcard and priority.

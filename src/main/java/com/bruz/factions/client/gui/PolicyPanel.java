@@ -14,23 +14,23 @@ final class PolicyPanel extends FactionPanel {
     private final FactionScreen parent;private final String scope,label;
     private String query="";private boolean universal=true;
     private int offset,rowCount;
-    private final List<Button> rows=new ArrayList<>();private Button prev,next;
+    private final List<Button> rows=new ArrayList<>();
     private List<Policy> filtered=List.of();private List<Row> personalRows=List.of();
     PolicyPanel(FactionScreen parent,String scope,String label){super("Permissions / "+label,parent.view);this.parent=parent;this.scope=scope;this.label=label;}
     @Override void update(GuiView next){parent.view=next;if(!next.can("permission.view")||!next.member()){minecraft.setScreen(parent);return;}super.update(next);}
     @Override void refresh(){var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scope);}
     @Override protected void init(){
+        resetLayout();
         rows.clear();int w=(journalWidth()-44)/2;
-        button(20,34,w,20,"Universal",!universal,()->{universal=true;offset=0;query="";rebuildWidgets();});
-        button(24+w,34,w,20,"Personal",universal,()->{universal=false;offset=0;query="";rebuildWidgets();});
-        EditBox search=field(20,60,journalWidth()-40,20,Component.literal("Search nodes"));search.setHint(Component.literal(universal?"Search turtle, blast, environment...":"Search subject or node..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
-        rowCount=Math.max(1,(journalHeight()-139)/23);
-        for(int i=0;i<rowCount;i++){int n=i;rows.add(button(20,87+i*23,journalWidth()-40,21,"",true,()->edit(n)));}
-        int y=journalHeight()-53,w4=(journalWidth()-52)/4;
-        button(20,y,w4,20,"Back",true,this::onClose);
-        prev=button(24+w4,y,w4,20,"Previous",false,()->{offset=Math.max(0,offset-rowCount);updateRows();});
-        next=button(28+w4*2,y,w4,20,"Next",false,()->{offset+=rowCount;updateRows();});
-        button(32+w4*3,y,w4,20,universal?"Refresh":"New rule",universal||view.isOwner(),universal?this::refresh:this::personal);
+        button(20,34,w,ROW_H,"Universal",!universal,()->{universal=true;offset=0;query="";rebuildWidgets();});
+        button(24+w,34,w,ROW_H,"Personal",universal,()->{universal=false;offset=0;query="";rebuildWidgets();});
+        EditBox search=field(20,56,journalWidth()-40,ROW_H,Component.literal("Search nodes"));search.setHint(Component.literal(universal?"Search turtle, blast, environment...":"Search subject or node..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
+        rowCount=Math.max(1,(journalHeight()-135)/ROW);
+        for(int i=0;i<rowCount;i++){int n=i;rows.add(button(20,80+i*ROW,journalWidth()-40-BAR-2,ROW_H,"",true,()->edit(n)));}
+        int y=journalHeight()-53,w2=(journalWidth()-44)/2;
+        button(20,y,w2,ROW_H,"Back",true,this::onClose);
+        button(24+w2,y,w2,ROW_H,universal?"Refresh":"New rule",universal||view.isOwner(),universal?this::refresh:this::personal);
+        scrollList(20,80,journalWidth()-40,rowCount*ROW,rowCount,()->universal?filtered.size():personalRows.size(),()->offset,v->{offset=v;updateRows();});
         search.setResponder(s->{query=s;offset=0;updateRows();});
         updateRows();
         if(!scope.equals(view.settings().get("policyScope")))refresh();
@@ -41,7 +41,7 @@ final class PolicyPanel extends FactionPanel {
         filtered=loaded?view.policies().getOrDefault(scope,List.of()).stream().filter(p->p.node().contains(q)).toList():List.of();
         personalRows=loaded?view.rows("Rules").stream().filter(r->(r.title()+" "+r.subtitle()).toLowerCase(Locale.ROOT).contains(q)).toList():List.of();
         int count=universal?filtered.size():personalRows.size();
-        offset=Math.min(offset,Math.max(0,((count-1)/rowCount)*rowCount));
+        offset=clampOffset(offset,count,rowCount);
         for(int i=0;i<rows.size();i++){
             Button b=rows.get(i);int n=offset+i;b.visible=n<count;b.active=b.visible&&view.isOwner();
             if(!b.visible)continue;
@@ -52,7 +52,6 @@ final class PolicyPanel extends FactionPanel {
             }else{Row r=personalRows.get(n);line=r.title()+"  |  "+r.subtitle();tooltip=r.title()+"\n"+r.subtitle();}
             b.setMessage(Component.literal(line));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tooltip)));
         }
-        prev.active=offset>0;next.active=offset+rowCount<count;
     }
     private void edit(int index){
         if(!view.isOwner())return;
@@ -88,11 +87,11 @@ final class PolicyPanel extends FactionPanel {
         choose("Choose permission",nodes,n->choose(n,List.of("allow","deny","unset"),v->send("f perm set "+scope+" "+subject+" "+q(n)+" "+v)));
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g,mx,my);fieldRule(g,20,80,journalWidth()-40);
-        if(!scope.equals(view.settings().get("policyScope")))text(g,"Loading permission details...",20,90,journalWidth()-40,MUTED);
+        frame(g,mx,my);
+        if(!scope.equals(view.settings().get("policyScope")))text(g,"Loading permission details...",20,84,journalWidth()-40,MUTED);
         else if(universal&&filtered.isEmpty())text(g,"No matching universal nodes.",20,90,journalWidth()-40,MUTED);
-        else if(!universal&&personalRows.isEmpty())text(g,"No matching explicit rules. Use New rule to add one.",20,90,journalWidth()-40,MUTED);
-        if(!universal&&journalHeight()>=190&&"true".equals(view.settings().get("policyRuleLimit")))text(g,"Rule list capped; use commands for remaining rules.",20,journalHeight()-65,journalWidth()-40,MUTED);
+        else if(!universal&&personalRows.isEmpty())text(g,"No matching explicit rules.",20,90,journalWidth()-40,MUTED);
+        if(!universal&&journalHeight()>=190&&"true".equals(view.settings().get("policyRuleLimit")))text(g,"Rule list capped; use commands for remaining rules.",20,journalHeight()-40,journalWidth()-40,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}

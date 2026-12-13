@@ -30,11 +30,10 @@ public final class JournalActions {
                 require(ref!=null&&ref.length()<=128&&ref.split(" ").length==3,"Invalid chunk reference.");
                 claims.add(st.resolve(f,ref,"",0,0));
             }
-            String capability=switch(r.action()){case "group"->"group.modify";case "visibility"->"faction.configure";case "unclaim"->"claim.remove";case "permission"->"permission.modify";default->throw State.fail("Unknown journal action.");};
+            String capability=switch(r.action()){case "group"->"group.modify";case "unclaim"->"claim.remove";case "permission"->"permission.modify";default->throw State.fail("Unknown journal action.");};
             require(r.action().equals("permission")?f.owner.equals(id):st.decision(f,null,id,capability,false).allowed(),"Missing permission: "+capability);
             switch(r.action()){
                 case "group"->{String group=r.value().isEmpty()?null:f.group(r.value()).id;claims.forEach(c->c.group=group);}
-                case "visibility"->{require(Set.of("private","public","shared","inherit").contains(r.value()),"Invalid visibility.");claims.forEach(c->c.mapVisibility=r.value());}
                 case "permission"->{
                     boolean universal="universal".equals(r.role());
                     require(Set.of("allow","deny","unset").contains(r.state()),"Invalid permission state.");

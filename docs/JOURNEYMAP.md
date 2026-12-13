@@ -14,7 +14,7 @@ Requires Minecraft 1.21.1, NeoForge 21.1.268, Java 21 (including java.desktop fo
 ## Management (commands only)
 
 Place a physical Claim Block to acquire territory. Use /f claim, /f group and /f perm to manage it.
-Claims are private by default.
+Claims are private by default. Visibility is set on factions and groups only; ungrouped chunks inherit the faction default. Legacy per-chunk visibility values are ignored on load. Before upgrading, review group/faction visibility to avoid revealing chunks previously marked private individually.
 
 - /f map status
 - /f map show
@@ -22,7 +22,6 @@ Claims are private by default.
 - /f map refresh
 - /f map visibility <private|public|shared>
 - /f map visibility group <group> <inherit|private|public|shared>
-- /f map visibility claim <claim> <inherit|private|public|shared>
 
 ## Troubleshooting
 
@@ -33,7 +32,7 @@ If /f map status is unrecognized, the server is running an older build. Check fo
 - Two edge-adjacent same-group chunks appear as one rectangle with no internal seam.
 - L-shaped territory and enclosed unclaimed holes retain their exact shapes.
 - Different groups, factions, dimensions and diagonal contacts remain separate.
-- Revoking map.view or switching a claim to private removes it from the outsider's merged shape; owners still see their claims.
+- Revoking map.view or switching a group to private removes it from the outsider's merged shape; owners still see their claims.
 - Membership changes, claim destruction, group changes, reconnect and dimension changes update the visible overlay.
 - JourneyMap has no BruzFactions editing UI or click/popup handlers.
 - Verify all above in fullscreen and minimap with two clients.
