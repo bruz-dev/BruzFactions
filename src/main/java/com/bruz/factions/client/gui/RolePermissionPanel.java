@@ -50,8 +50,9 @@ final class RolePermissionPanel extends FactionPanel {
         g.fill(0,0,width,height,0x77080A0D);
         frame(g,mx,my);
         int w=journalWidth(),rightW=Math.min(78,w/3),leftW=w-rightW-44;
-        text(g,node,20,39,leftW,TEXT);
-        text(g,"= "+state().toUpperCase(Locale.ROOT),20,51,leftW,GOLD);
+        String setting=node+" = "+state().toUpperCase(Locale.ROOT);
+        if(font.width(setting)<=leftW)text(g,setting,20,42,leftW,GOLD);
+        else{text(g,node,20,39,leftW,TEXT);text(g,"= "+state().toUpperCase(Locale.ROOT),20,51,leftW,GOLD);}
         text(g,"Region = "+region,20,65,leftW,TEXT);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }

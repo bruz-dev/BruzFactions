@@ -220,7 +220,7 @@ abstract class FactionPanel extends Screen {
             int ink=active?(danger?0xFFF09891:GOLD):0xFF85828A;
             if(lines[0].contains(" | ALLOW")||lines[0].equalsIgnoreCase("allow"))ink=active?0xFF9DD2A0:0xFF85828A;
             else if(lines[0].contains(" | DENY")||lines[0].equalsIgnoreCase("deny"))ink=active?0xFFF09891:0xFF85828A;
-            if(card){listCard(g,x,y,w,h,selected||hover,category);if(!danger&&!lines[0].contains(" | ALLOW")&&!lines[0].contains(" | DENY"))ink=active?(category?GOLD:TEXT):MUTED;}
+            if(card){listCard(g,x,y,w,h,selected||hover,category);if(!danger&&!lines[0].contains(" | ALLOW")&&!lines[0].contains(" | DENY")&&!lines[0].equalsIgnoreCase("allow")&&!lines[0].equalsIgnoreCase("deny"))ink=active?(category?GOLD:TEXT):MUTED;}
             else if(hover){g.fill(x,y,x+w,y+h,0x334F515D);g.fill(x,y+3,x+2,y+h-3,GOLD);}
             if(isFocused())g.fill(x,y+h-1,x+w,y+h,0xFFAD793F);
             int ty=lines.length>1&&h>=24?y+5:y+(h-8)/2,tx=center?x+(w-font.width(label))/2:x+5;

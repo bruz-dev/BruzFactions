@@ -29,7 +29,7 @@ final class FactionScreen extends FactionPanel {
     private List<Row> online(){return view.rows("Members").stream().filter(m->"true".equals(m.data().get("online"))).toList();}
     private int overviewBottom(){return journalHeight()-53;}
     private int announceRows(){return Math.max(1,(overviewBottom()-51)/DOUBLE_ROW);}
-    private int onlineStart(){return journalHeight()>=220?104:92;}
+    private int onlineStart(){return journalHeight()>=220?92:80;}
     private int onlineRows(){return Math.max(1,(overviewBottom()-ROW-onlineStart()-2)/ROW);}
     private record TreeLine(Row row,String group,boolean header){}
     FactionScreen(GuiView view){super("Faction journal",view);if(!view.member())page="Directory";}
@@ -64,7 +64,7 @@ final class FactionScreen extends FactionPanel {
         centerButton(x2,y,rightW,ROW_H,"Post announcement",view.can("communication.announce"),()->prompt("Announcement","",200,v->{if(!v.isBlank())send("f announce "+v);}));
         announcementOffset=clampOffset(announcementOffset,announcements().size(),announceRows());
         scrollList(x2,51,rightW,announceRows()*DOUBLE_ROW,announceRows(),()->announcements().size(),()->announcementOffset,v->announcementOffset=v);
-        if(onlineRows()>0&&overviewBottom()-ROW>=onlineStart()+ROW){
+        if(overviewBottom()-ROW>=onlineStart()+ROW){
             onlineOffset=clampOffset(onlineOffset,online().size(),onlineRows());
             scrollList(x1,onlineStart(),leftW,onlineRows()*ROW,onlineRows(),()->online().size(),()->onlineOffset,v->onlineOffset=v);
         }
@@ -237,8 +237,6 @@ final class FactionScreen extends FactionPanel {
             String blocks="World: "+wx+", "+wz, chunks="Chunk: "+(wx>>4)+", "+(wz>>4);
             text(g,blocks,x1,mapY+mapH+4,leftW,TEXT);
             text(g,chunks,x1,mapY+mapH+16,leftW,MUTED);
-            // Full coordinates also remain visible on narrow GUI scales.
-            
         }else text(g,selected.size()+" selected",x1,mapY+mapH+4,leftW,TEXT);
         for(int i=0;i<treeRows&&treeOffset+i<tree.size();i++){
             TreeLine line=tree.get(treeOffset+i);if(line.header)continue;int y=treeY+i*ROW;
@@ -251,13 +249,13 @@ final class FactionScreen extends FactionPanel {
         frame(g,mx,my);if(!page.equals("Territory")&&!page.equals("Overview"))text(g,page,x1,39,leftW,TEXT);
         if(page.equals("Overview")){
             fancy(g,font,view.faction(),x1,38,leftW,1.65f,GOLD);
-            text(g,view.settings().getOrDefault("online","0")+" / "+view.memberCount()+" online",x1,56,leftW,TEXT);
-            text(g,view.claimCount()+" / "+view.claimLimit()+" claims",x1,68,leftW,TEXT);
-            int descriptionY=80;int descriptionLines=journalHeight()>=220?2:1;
+            text(g,view.settings().getOrDefault("online","0")+"/"+view.memberCount()+" online | "+view.claimCount()+"/"+view.claimLimit()+" claims",x1,55,leftW,TEXT);
+            int descriptionY=67;int descriptionLines=journalHeight()>=220?2:1;
             String description=view.description();
             if(descriptionLines==2&&font.width(description)>leftW){String first=font.plainSubstrByWidth(description,leftW);int space=first.lastIndexOf(' ');if(space>0)first=first.substring(0,space);text(g,first,x1,descriptionY,leftW,MUTED);text(g,description.substring(first.length()).stripLeading(),x1,descriptionY+11,leftW,MUTED);}
             else text(g,description,x1,descriptionY,leftW,MUTED);
             var online=online();onlineOffset=clampOffset(onlineOffset,online.size(),Math.max(1,onlineRows()));
+            if(online.isEmpty()&&overviewBottom()-ROW>=onlineStart()+ROW)text(g,"No players online",x1+5,onlineStart()+6,leftW-BAR-10,MUTED);
             for(int i=0;i<onlineRows()&&overviewBottom()-ROW>=onlineStart()+ROW&&onlineOffset+i<online.size();i++){
                 Row member=online.get(onlineOffset+i);int y=onlineStart()+i*ROW;listCard(g,x1,y,leftW-BAR-2,ROW_H,false,false);text(g,member.title(),x1+6,y+6,leftW-BAR-14,TEXT);
             }
@@ -277,6 +275,10 @@ final class FactionScreen extends FactionPanel {
             
             if(filtered.isEmpty())text(g,"No entries",x1,78,leftW,MUTED);
         }
-        endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
+        endFrame(g);super.render(g,mx,my,partial);
+        if(page.equals("Territory")&&inMap(mx-originX(),my-originY())){
+            int wx=(int)Math.floor(worldX(mx-originX())),wz=(int)Math.floor(worldZ(my-originY()));
+            g.renderTooltip(font,Component.literal("World X/Z: "+wx+", "+wz+" | Chunk X/Z: "+(wx>>4)+", "+(wz>>4)),mx,my);
+        }else textTooltip(g,mx,my);
     }
 }
