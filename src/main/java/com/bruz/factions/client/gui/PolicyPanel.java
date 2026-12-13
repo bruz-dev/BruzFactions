@@ -91,7 +91,7 @@ final class PolicyPanel extends FactionPanel {
         if(!scope.equals(view.settings().get("policyScope")))text(g,"Loading permission details...",20,84,journalWidth()-40,MUTED);
         else if(universal&&filtered.isEmpty())text(g,"No matching universal nodes.",20,90,journalWidth()-40,MUTED);
         else if(!universal&&personalRows.isEmpty())text(g,"No matching explicit rules.",20,90,journalWidth()-40,MUTED);
-        if(!universal&&journalHeight()>=190&&"true".equals(view.settings().get("policyRuleLimit")))text(g,"Rule list capped; use commands for remaining rules.",20,journalHeight()-40,journalWidth()-40,MUTED);
+        if(!universal&&"true".equals(view.settings().get("policyRuleLimit"))&&feedback.isEmpty())text(g,"Rule list capped",20,journalHeight()-28,journalWidth()-40,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}

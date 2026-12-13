@@ -77,7 +77,7 @@ final class FactionScreen extends FactionPanel {
         button(x2,y,rightW,20,"Activity log",view.can("log.view"),()->navigate("Activity"));
     }
     private void listPage(){
-        search=field(x1,51,leftW,19,Component.literal("Search"));search.setMaxLength(64);search.setHint(Component.literal("Search..."));search.setValue(query);addRenderableWidget(search);
+        search=field(x1,51,leftW,ROW_H,Component.literal("Search"));search.setMaxLength(64);search.setHint(Component.literal("Search..."));search.setValue(query);addRenderableWidget(search);
         rowsPerPage=Math.max(1,(journalHeight()-106)/DOUBLE_ROW);
         for(int i=0;i<rowsPerPage;i++){int index=i;items.add(button(x1,74+i*DOUBLE_ROW,leftW-BAR-2,DOUBLE_ROW-2,"",true,()->openRow(index)));}
         scrollList(x1,74,leftW,rowsPerPage*DOUBLE_ROW,rowsPerPage,()->filtered.size(),()->offset,v->{offset=v;updateRows();});
@@ -114,7 +114,7 @@ final class FactionScreen extends FactionPanel {
     }
     private void territory(){
         if(!dimensions().contains(dimension)){dimension=dimensions().stream().findFirst().orElse("minecraft:overworld");fitted=false;}
-        mapX=x1;mapY=74;mapW=leftW;mapH=Math.max(1,journalHeight()-122);
+        mapX=x1;mapY=74;mapW=leftW;mapH=Math.max(1,journalHeight()-127);
         if(!fitted)fit();
         int w=(leftW-8)/3;
         button(x1,51,w,ROW_H,"Dimension",true,()->choose("Dimension",dimensions(),d->{dimension=d;fitted=false;rebuildWidgets();}));
@@ -222,8 +222,9 @@ final class FactionScreen extends FactionPanel {
         text(g,selected.size()+" selected",x1,mapY+mapH+5,leftW,TEXT);
         for(int i=0;i<treeRows&&treeOffset+i<tree.size();i++){
             TreeLine line=tree.get(treeOffset+i);if(line.header)continue;int y=treeY+i*ROW;
-            boolean sel=selected.contains(line.row.ref());g.fill(x2,y,x2+rightW-BAR-22,y+ROW_H,sel?0xFFE8B94E:0xFFEAD2A3);g.fill(x2+2,y+3,x2+6,y+13,color(line.row));
+            boolean sel=selected.contains(line.row.ref());g.fill(x2,y,x2+rightW-BAR-22,y+ROW_H,sel?0xFFE8B94E:0xFFEAD2A3);g.fill(x2+2,y+5,x2+6,y+15,color(line.row));
             text(g,line.row.title(),x2+9,y+6,rightW-BAR-34,TEXT);
+            int inkW=font.width(fit(font,line.row.title(),rightW-BAR-34));if(inkW>0)g.fill(x2+9,y+15,x2+9+inkW,y+16,TEXT);
         }
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){

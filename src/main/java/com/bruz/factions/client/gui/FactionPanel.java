@@ -25,7 +25,7 @@ abstract class FactionPanel extends Screen {
         int max(){return Math.max(0,count.getAsInt()-visible);}
         int thumb(){return Math.min(h,Math.max(12,(int)((long)h*visible/Math.max(visible,count.getAsInt()))));}
         int travel(){return Math.max(0,h-thumb());}
-        int top(){return y+(max()==0?0:(int)Math.round((double)travel()*offset.getAsInt()/max()));}
+        int top(){return y+(max()==0?0:(int)Math.round((double)travel()*Math.clamp(offset.getAsInt(),0,max())/max()));}
         int barX(){return x+w-BAR;}
         boolean inside(double px,double py){return px>=x&&px<x+w&&py>=y&&py<y+h;}
     }
@@ -54,7 +54,7 @@ abstract class FactionPanel extends Screen {
         }
     }
     private void moveBar(Scroll s,double py){
-        if(s.travel()>0)s.move.accept(Math.clamp((int)Math.round((py-s.y-dragGrab)*s.max()/s.travel()),0,s.max()));
+        if(s.travel()>0){int next=Math.clamp((int)Math.round((py-s.y-dragGrab)*s.max()/s.travel()),0,s.max());if(next!=s.offset.getAsInt())s.move.accept(next);}
     }
     boolean scrollClick(double mx,double my,int button){
         if(button!=0)return false;
@@ -72,7 +72,17 @@ abstract class FactionPanel extends Screen {
         moveBar(scrolls.get(draggedBar),my-originY());return true;
     }
     boolean scrollRelease(int button){if(button==0&&draggedBar>=0){draggedBar=-1;return true;}return false;}
-    @Override public boolean mouseClicked(double x,double y,int button){return scrollClick(x,y,button)||super.mouseClicked(x,y,button);}
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(scrollClick(x,y,button))return true;
+        if(button==0)for(var f:fields){
+            double lx=x-originX(),ly=y-originY();
+            if(lx>=f.x&&lx<f.x+f.w&&ly>=f.y&&ly<f.y+f.h){
+                double fx=Math.clamp(x,f.field.getX(),f.field.getX()+f.field.getWidth()-1);
+                return super.mouseClicked(fx,f.field.getY()+4,button);
+            }
+        }
+        return super.mouseClicked(x,y,button);
+    }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){return scrollDrag(y,button)||super.mouseDragged(x,y,button,dx,dy);}
     @Override public boolean mouseReleased(double x,double y,int button){return scrollRelease(button)||super.mouseReleased(x,y,button);}
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
@@ -176,7 +186,7 @@ abstract class FactionPanel extends Screen {
             if(isFocused())g.fill(x,y+h-1,x+w,y+h,0xFFAD793F);
             int ty=lines.length>1&&h>=24?y+4:y+(h-8)/2;
             g.drawString(font,label,x+5,ty,ink,false);
-            if(active)g.fill(x+5,ty+9,x+5+font.width(label),ty+10,ink);
+            if(active&&!label.isEmpty())g.fill(x+5,ty+9,x+5+font.width(label),ty+10,ink);
             if(lines.length>1&&h>=24)g.drawString(font,fit(font,lines[1],Math.max(0,w-10)),x+5,y+15,MUTED,false);
 
         }

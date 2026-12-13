@@ -103,7 +103,7 @@ final class RoleJournal extends FactionPanel {
         text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,role.subtitle(),x,49,w,MUTED);
         if(!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
         
-        if(nodes.isEmpty())text(g,"No visible permissions",20,98,(journalWidth()-50)/2,MUTED);
+        if(nodes.isEmpty())text(g,"No visible permissions",20,97,(journalWidth()-50)/2,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}
