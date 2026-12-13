@@ -67,8 +67,11 @@ public final class ClaimMapPlugin implements IServerPlugin {
             var format=ChatFormatting.getByName(g==null?f.color:g.color);
             int color=format==null||format.getColor()==null?0xFFFFFF:format.getColor();
             String label=g==null?f.name:g.name;
-            if(claims.size()==1&&!claims.getFirst().name.isBlank())label=claims.getFirst().name;
-            var props=new OverlayShapeProps(color,0.20f,color,1.5f,0.9f,1000,2,16384,EnumSet.of(Context.UI.Fullscreen,Context.UI.Minimap),EnumSet.allOf(Context.MapType.class),label,f.name+(g==null?"":" / "+g.name));
+            if(g==null&&claims.size()==1&&!claims.getFirst().displayName().equals(claims.getFirst().defaultName()))label=claims.getFirst().displayName();
+            // Keep long coordinate identifiers out of the map labels.
+            String title=f.name+(g==null?"":" / "+g.name)+" • "+claims.size()+(claims.size()==1?" chunk":" chunks");
+            if(claims.size()==1)title+=" / "+claims.getFirst().displayName();
+            var props=new OverlayShapeProps(color,0.16f,color,2.0f,0.95f,1000,2,16384,EnumSet.of(Context.UI.Fullscreen,Context.UI.Minimap),EnumSet.allOf(Context.MapType.class),label,title);
             var dimension=ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(territory.dimension));
             next.put(key,new ServerPolygon(key,dimension,polygons,props));
         }
