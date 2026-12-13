@@ -29,6 +29,9 @@ public final class CoreTest {
         check(s.decision(f,cl,b,"access.door",false).allowed(),"higher chunk beats role");
         setRule(f,cl,"everyone","access.door","unset");
         check(!s.decision(f,cl,b,"access.door",false).allowed(),"unset restores role precedence");
+        setRegionPriority(cl,50);setRule(f,cl,"everyone","access.door","deny");
+        check(!s.decision(f,cl,c,"access.door",false).allowed(),"equal priority chunk overrides group");
+        setRule(f,cl,"everyone","access.door","unset");
         r.priority=40;setRegionPriority(cl,60);
         f.rules.get("rank:"+r.id).priority=99;
         check(permissionPriority(f,f,"rank:"+r.id,f.rules.get("rank:"+r.id))==40,"role priority overrides legacy per-rule priority");

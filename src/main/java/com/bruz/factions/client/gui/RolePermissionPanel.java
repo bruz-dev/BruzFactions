@@ -57,11 +57,11 @@ final class RolePermissionPanel extends FactionPanel {
         }
         if(!scope.equals("faction")&&(universal()||subject.equals("everyone"))){
             var row=view.rows(scope.startsWith("group ")?"Groups":"Claims").stream().filter(r->scope.equals(r.data().get("scope"))).findFirst();
-            if(row.isPresent()&&row.get().data().containsKey("permissionStates"))return regionState(List.of(row.get()));
+            if(row.isPresent()&&!row.get().data().getOrDefault("permissionStates","").isEmpty())return regionState(List.of(row.get()));
         }
         if(scope.equals("faction")&&!universal()){
             var role=view.rows("Roles").stream().filter(r->subject.equals(r.data().get("subject"))).findFirst();
-            if(role.isPresent()&&role.get().data().containsKey("permissionStates")){
+            if(role.isPresent()&&!role.get().data().getOrDefault("permissionStates","").isEmpty()){
                 var values=State.ALL.stream().filter(n->State.matches(node,n)).map(n->encodedState(role.get(),State.ALL,"permissionStates",n)).distinct().toList();
                 return values.size()==1?values.getFirst():"Mixed";
             }
@@ -81,7 +81,7 @@ final class RolePermissionPanel extends FactionPanel {
     @Override protected void init(){
         resetLayout();
         int w=journalWidth(),rightW=Math.min(88,w/3),x=w-rightW-17;
-        rowButton(x,36,rightW,18,titleCase(state())+"  v",view.isOwner()&&loaded(),()->{expanded=!expanded;rebuildWidgets();});
+        rowButton(x,36,rightW,18,titleCase(state())+(expanded?"  ^":"  v"),view.isOwner()&&loaded(),()->{expanded=!expanded;rebuildWidgets();});
         if(expanded)for(int i=0;i<3;i++){
             String value=List.of("allow","deny","unset").get(i);
             Button b=rowButton(x,56+i*18,rightW,17,titleCase(value),view.isOwner()&&loaded(),()->apply(value));
