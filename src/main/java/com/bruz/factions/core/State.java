@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 public final class State {
     public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate entity:interact,damage,mount,leash item:use,pickup,drop machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral transport:operate,configure,dock fluid:place,pickup explosive:place,ignite map:view waystone:use,arrive,configure");
     /** Actorless rules are never evaluated through player/rank permissions. */
-    public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact,use environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland blast:resistance");
+    public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland blast:resistance");
     public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban rank:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
     public static final Set<String> ALL = new TreeSet<>();
     static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); }
@@ -87,7 +87,7 @@ public final class State {
     public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(s.startsWith("player:"))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return s.equals("everyone")?0:10;}
     public static boolean universalPattern(String node){return UNIVERSAL.stream().anyMatch(n->matches(node,n));}
     public static boolean universalDefault(String node){
-        return Set.of("environment.tnt","blast.resistance").contains(node);
+        return node.equals("environment.tnt")||node.equals("blast.resistance");
     }
     public static void setUniversal(Rules scope,String node,String value){
         require(universalPattern(node),"Unknown universal node: "+node);
