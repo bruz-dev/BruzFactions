@@ -9,7 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -60,6 +59,14 @@ public final class Protection {
     @SubscribeEvent public static void entitySpecific(PlayerInteractEvent.EntityInteractSpecific e){if(e.getLevel() instanceof ServerLevel l&&!allowed(e.getEntity(),l,e.getTarget().blockPosition(),"entity.interact"))e.setCanceled(true);}
     @SubscribeEvent public static void attack(AttackEntityEvent e){if(e.getEntity().level() instanceof ServerLevel l&&!(e.getTarget() instanceof Player)&&!allowed(e.getEntity(),l,e.getTarget().blockPosition(),"entity.damage"))e.setCanceled(true);}
     @SubscribeEvent public static void tools(BlockEvent.BlockToolModificationEvent e){if(e.getLevel() instanceof ServerLevel l&&!allowed(e.getPlayer(),l,e.getPos(),"block.modify"))e.setCanceled(true);}
+    @SubscribeEvent public static void mobDestroy(net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent e){
+        if(e.getEntity().level() instanceof ServerLevel l&&(e.getState().is(CLAIM.get())||!universal(l,e.getPos(),"environment.mob_griefing")))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void mobGrief(net.neoforged.neoforge.event.entity.EntityMobGriefingEvent e){
+        // This event has no target position. Only vanilla mobs are gated here;
+        // target-aware destruction events apply the exact chunk policy.
+        if(e.getEntity() instanceof Mob mob&&BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getNamespace().equals("minecraft")&&!(mob instanceof net.minecraft.world.entity.monster.Creeper)&&mob.level() instanceof ServerLevel l&&!universal(l,mob.blockPosition(),"environment.mob_griefing"))e.setCanGrief(false);
+    }
     @SubscribeEvent public static void trample(BlockEvent.FarmlandTrampleEvent e){if(e.getLevel() instanceof ServerLevel l&&!universal(l,e.getPos(),"environment.farmland"))e.setCanceled(true);}
     @SubscribeEvent public static void fluid(BlockEvent.FluidPlaceBlockEvent e){if(e.getLevel() instanceof ServerLevel l&&blockFluids(l,e.getLiquidPos(),e.getPos()))e.setCanceled(true);}
     @SubscribeEvent public static void piston(PistonEvent.Pre e){if(!(e.getLevel() instanceof ServerLevel l)||!active())return;var r=e.getStructureHelper();if(r==null||!r.resolve())return;var d=r.getPushDirection();for(BlockPos p:r.getToPush()){if(l.getBlockState(p).is(CLAIM.get())||blockPiston(l,e.getPos(),p)||blockPiston(l,p,p.relative(d))){e.setCanceled(true);return;}}for(BlockPos p:r.getToDestroy())if(l.getBlockState(p).is(CLAIM.get())||blockPiston(l,e.getPos(),p)){e.setCanceled(true);return;}}
