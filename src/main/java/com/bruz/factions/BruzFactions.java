@@ -66,6 +66,7 @@ public final class BruzFactions {
             String automation=switch(node){case "block.break"->"automation.break";case "block.place"->"automation.place";case "container.insert","container.extract"->"automation.transfer";default->"automation.interact";};
             return universal(l,p,automation);
         }
+        if(actor instanceof net.minecraft.world.entity.Mob)return universal(l,p,"environment.mob_griefing");
         if(actor instanceof ServerPlayer sp&&sp.hasPermissions(2)&&bypass.contains(sp.getUUID()))return true;var d=state().decision(state().factions.get(c.faction),c,actor.getUUID().toString(),node,false);return d.allowed();}
     public static boolean mayDestroy(Entity actor,Level l,BlockPos p){
         var c=claim(l,p);if(c==null)return true;if(authorizedAnchorRemoval&&l.getBlockState(p).is(CLAIM.get()))return true;
