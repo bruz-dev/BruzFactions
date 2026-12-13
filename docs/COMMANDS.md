@@ -6,6 +6,7 @@
 
 ```text
 /f
+/f ui
 /f help [command]
 /f info [faction]
 /f list [page]
@@ -40,7 +41,7 @@
 /f announce <message>
 ```
 
-`/f` shows text help until GUI support is developed. `/f map` prints a local 9×9 chunk map. Private factions are excluded from normal browsing, but physical claims remain discoverable. Colors and tags are saved settings; no scoreboard/nameplate integration is provided. `/f invite list` includes incoming and outgoing invitations. `closed` prevents even invited users from joining. Owner must transfer ownership before leaving. Disbanding requires removing all claims first. Faction communication is sent as server system messages, not signed player chat: the faction title is faction-colored, and there is no extra [Factions] prefix. Administrative access is based on internal faction membership rules; some sensitive actions are owner-only (see below).
+`/f` and `/f ui` open the native management interface for players; `/f help` remains text help. `/f ui refresh` refreshes an open screen, and `/f ui policy <scope>` requests authorized details for its permission editor. `/f map` prints a local 9×9 chunk map. Private factions are excluded from normal browsing, but physical claims remain discoverable. Colors and tags are saved settings; no scoreboard/nameplate integration is provided. `/f invite list` includes incoming and outgoing invitations. `closed` prevents even invited users from joining. Owner must transfer ownership before leaving. Disbanding requires removing all claims first. Faction communication is sent as server system messages, not signed player chat: the faction title is faction-colored, and there is no extra [Factions] prefix. Administrative access is based on internal faction membership rules; some sensitive actions are owner-only (see below).
 
 ## Ranks
 
