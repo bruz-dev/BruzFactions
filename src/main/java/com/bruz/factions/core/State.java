@@ -9,8 +9,9 @@ public final class State {
     /** Actorless rules are never evaluated through player/rank permissions. */
     public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland blast:resistance");
     public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban rank:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:announce,motd log:view");
+    private static final Map<String,String> UNIVERSAL_WILDCARDS=new HashMap<>();
     public static final Set<String> ALL = new TreeSet<>();
-    static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); }
+    static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); for(String n:UNIVERSAL)UNIVERSAL_WILDCARDS.put(n,n.substring(0,n.indexOf('.'))+".*"); }
     static Set<String> nodes(String input) { var out=new TreeSet<String>(); for(String s:input.split(" ")) {var p=s.split(":");for(String n:p[1].split(","))out.add(p[0]+"."+n);}return Collections.unmodifiableSet(out); }
     public static String key(String s){return s.toLowerCase(Locale.ROOT);}
     public static String name(String s){if(!s.matches("[A-Za-z0-9_-]{1,32}") || Set.of("here","everyone","members","outsiders").contains(key(s)))throw fail("Use 1–32 letters, digits, underscores or hyphens; reserved names are not allowed.");return s;}
@@ -114,6 +115,21 @@ public final class State {
             if(explain)trace.add(source+": "+value);
         }
         return new Decision(allow,source,trace);
+    }
+    private static String universalValue(Rules scope,String node,String wildcard){
+        if(scope==null)return null;
+        Rule r=scope.rules.get("universal");if(r==null)return null;
+        String value=r.nodes.get(node);return value==null?r.nodes.get(wildcard):value;
+    }
+    public boolean universalAllowed(Claim c,String node){
+        if(!UNIVERSAL.contains(node))return false;
+        Faction f=factions.get(c.faction);
+        if(f==null)return false;
+        String wildcard=UNIVERSAL_WILDCARDS.get(node);
+        String value=universalValue(c,node,wildcard);
+        if(value==null&&c.group!=null)value=universalValue(f.groups.get(c.group),node,wildcard);
+        if(value==null)value=universalValue(f,node,wildcard);
+        return value==null?universalDefault(node):value.equals("allow");
     }
     public Decision universal(Claim c,String node,boolean explain){return universal(factions.get(c.faction),c,null,node,explain);}
     public static void setRule(Faction f,Rules scope,String s,String n,String value){require(!s.equals("universal"),"Use universal rules.");validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());if(value.equals("unset"))r.nodes.remove(n);else r.nodes.put(n,value);}
