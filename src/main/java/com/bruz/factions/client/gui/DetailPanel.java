@@ -86,7 +86,7 @@ final class DetailPanel extends FactionPanel {
         int totalRows=(actions.size()+columns-1)/columns;
         offset=clampOffset(offset,totalRows,rows);
         for(int i=0;i<rows*columns&&offset*columns+i<actions.size();i++){
-            Action a=actions.get(offset*columns+i);button(20+(i%columns)*(w+8),73+(i/columns)*ROW,w,ROW_H,a.name,a.enabled,a.run);
+            Action a=actions.get(offset*columns+i);rowButton(20+(i%columns)*(w+8),73+(i/columns)*ROW,w,ROW_H,a.name,a.enabled,a.run);
         }
         scrollList(20,73,journalWidth()-40,rows*ROW,rows,()->totalRows,()->offset,v->{offset=v;rebuildWidgets();});
         button(20,journalHeight()-53,journalWidth()-40,ROW_H,"Back",true,this::onClose);

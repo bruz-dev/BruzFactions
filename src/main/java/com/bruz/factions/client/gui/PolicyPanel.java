@@ -13,7 +13,9 @@ import java.util.function.Consumer;
 final class PolicyPanel extends FactionPanel {
     private final FactionScreen parent;private final String scope,label;
     private String query="";private boolean universal=true;
-    private int offset,rowCount;
+    private int offset,rowCount;private final Set<String> expanded=new HashSet<>();
+    private record Entry(String category,int index,boolean header){}
+    private List<Entry> entries=List.of();
     private final List<Button> rows=new ArrayList<>();
     private List<Policy> filtered=List.of();private List<Row> personalRows=List.of();
     PolicyPanel(FactionScreen parent,String scope,String label){super("Permissions / "+label,parent.view);this.parent=parent;this.scope=scope;this.label=label;}
@@ -26,11 +28,11 @@ final class PolicyPanel extends FactionPanel {
         button(24+w,34,w,ROW_H,"Personal",universal,()->{universal=false;offset=0;query="";rebuildWidgets();});
         EditBox search=field(20,56,journalWidth()-40,ROW_H,Component.literal("Search nodes"));search.setHint(Component.literal(universal?"Search turtle, blast, environment...":"Search subject or node..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
         rowCount=Math.max(1,(journalHeight()-135)/ROW);
-        for(int i=0;i<rowCount;i++){int n=i;rows.add(button(20,80+i*ROW,journalWidth()-40-BAR-2,ROW_H,"",true,()->edit(n)));}
+        for(int i=0;i<rowCount;i++){int n=i;rows.add(rowButton(20,80+i*ROW,journalWidth()-40-BAR-2,ROW_H,"",true,()->edit(n)));}
         int y=journalHeight()-53,w2=(journalWidth()-44)/2;
         button(20,y,w2,ROW_H,"Back",true,this::onClose);
         button(24+w2,y,w2,ROW_H,universal?"Refresh":"New rule",universal||view.isOwner(),universal?this::refresh:this::personal);
-        scrollList(20,80,journalWidth()-40,rowCount*ROW,rowCount,()->universal?filtered.size():personalRows.size(),()->offset,v->{offset=v;updateRows();});
+        scrollList(20,80,journalWidth()-40,rowCount*ROW,rowCount,()->entries.size(),()->offset,v->{offset=v;updateRows();});
         search.setResponder(s->{query=s;offset=0;updateRows();});
         updateRows();
         if(!scope.equals(view.settings().get("policyScope")))refresh();
@@ -40,32 +42,37 @@ final class PolicyPanel extends FactionPanel {
         boolean loaded=scope.equals(view.settings().get("policyScope"));
         filtered=loaded?view.policies().getOrDefault(scope,List.of()).stream().filter(p->p.node().contains(q)).toList():List.of();
         personalRows=loaded?view.rows("Rules").stream().filter(r->(r.title()+" "+r.subtitle()).toLowerCase(Locale.ROOT).contains(q)).toList():List.of();
+        var categories=new TreeMap<String,List<Integer>>();
         int count=universal?filtered.size():personalRows.size();
-        offset=clampOffset(offset,count,rowCount);
+        for(int i=0;i<count;i++){
+            String node=universal?filtered.get(i).node():personalRows.get(i).data().getOrDefault("node","");
+            String cat=node.contains(".")?node.substring(0,node.indexOf('.')):node;
+            categories.computeIfAbsent(cat,k->new ArrayList<>()).add(i);
+        }
+        var all=new ArrayList<Entry>();for(var cat:categories.entrySet()){
+            all.add(new Entry(cat.getKey(),-1,true));
+            if(expanded.contains(cat.getKey())||!q.isBlank())for(int i:cat.getValue())all.add(new Entry(cat.getKey(),i,false));
+        }
+        entries=all;offset=clampOffset(offset,entries.size(),rowCount);
         for(int i=0;i<rows.size();i++){
-            Button b=rows.get(i);int n=offset+i;b.visible=n<count;b.active=b.visible&&view.isOwner();
-            if(!b.visible)continue;
+            Button b=rows.get(i);int n=offset+i;b.visible=n<entries.size();if(!b.visible){b.active=false;continue;}
+            Entry e=entries.get(n);categoryButton(b,e.header);b.active=e.header||view.isOwner();
             String line,tooltip;
-            if(universal){
-                Policy p=filtered.get(n);line=p.node()+"  |  "+p.effective().toUpperCase(Locale.ROOT)+" / "+p.source();
-                tooltip="Explicit: "+p.explicit()+"\nEffective: "+p.effective()+" ("+p.source()+")\nClick to change the rule.";
-            }else{Row r=personalRows.get(n);line=r.title()+"  |  "+r.subtitle();tooltip=r.title()+"\n"+r.subtitle();}
+            if(e.header){line=(expanded.contains(e.category)||!q.isBlank()?"v  ":">  ")+e.category.toUpperCase(Locale.ROOT);tooltip=e.category;}
+            else if(universal){Policy p=filtered.get(e.index);line="  "+p.node()+"  | "+p.effective().toUpperCase(Locale.ROOT);tooltip="Explicit: "+p.explicit()+" / Effective: "+p.effective()+" ("+p.source()+")";}
+            else{Row r=personalRows.get(e.index);line="  "+r.title()+" | "+r.subtitle();tooltip=r.title()+" / "+r.subtitle();}
             b.setMessage(Component.literal(line));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tooltip)));
         }
     }
     private void edit(int index){
+        int n=offset+index;if(n>=entries.size())return;Entry e=entries.get(n);
+        if(e.header){if(!expanded.add(e.category))expanded.remove(e.category);updateRows();return;}
         if(!view.isOwner())return;
-        int n=offset+index;
         if(universal){
-            if(n>=filtered.size())return;
-            Policy p=filtered.get(n);choose(p.node()+" ("+p.effective()+")",List.of("allow","deny","unset"),v->send("f perm set "+scope+" universal "+q(p.node())+" "+v));
+            Policy p=filtered.get(e.index);minecraft.setScreen(new RolePermissionPanel(this,p.node(),scope,label,"universal",null));
         }else{
-            if(n>=personalRows.size())return;
-            Row r=personalRows.get(n);String subject=r.data().get("subject"),node=r.data().get("node");
-            choose(r.title()+" / "+node,List.of("allow","deny","unset","Change subject priority"),v->{
-                if(v.equals("Change subject priority"))prompt("Priority (0-100)",r.data().get("priority"),3,p->send("f perm priority "+scope+" "+subject+" "+q(p)));
-                else send("f perm set "+scope+" "+subject+" "+q(node)+" "+v);
-            });
+            Row r=personalRows.get(e.index);String subject=r.data().get("subject"),node=r.data().get("node");
+            minecraft.setScreen(new RolePermissionPanel(this,node,scope,label,subject,()->prompt("Priority (0-100)",r.data().get("priority"),3,p->send("f perm priority "+scope+" "+subject+" "+q(p)))));
         }
     }
     private List<String> names(String page){return view.rows(page).stream().map(Row::ref).toList();}
@@ -84,7 +91,7 @@ final class PolicyPanel extends FactionPanel {
         List<String> nodes=new ArrayList<>(view.personalNodes());
         if(!scope.equals("faction")||!(subject.equals("members")||subject.startsWith("role ")))nodes.removeIf(com.bruz.factions.core.State.ADMIN::contains);
         var patterns=new TreeSet<String>();for(String node:nodes)patterns.add(node.substring(0,node.indexOf('.'))+".*");nodes.addAll(patterns);Collections.sort(nodes);
-        choose("Choose permission",nodes,n->choose(n,List.of("allow","deny","unset"),v->send("f perm set "+scope+" "+subject+" "+q(n)+" "+v)));
+        choose("Choose permission",nodes,n->minecraft.setScreen(new RolePermissionPanel(this,n,scope,label,subject,null)));
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);

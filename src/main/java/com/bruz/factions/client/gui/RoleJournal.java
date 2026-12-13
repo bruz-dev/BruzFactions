@@ -12,8 +12,9 @@ import java.util.*;
 /** Role-first permission browser. Qualifiers are bulk editing actions, not stored permissions. */
 final class RoleJournal extends FactionPanel {
     private final FactionScreen parent;private Row role;
-    private final String ref;private String category="All",query="";private int offset,rows;
-    private final List<Button> buttons=new ArrayList<>();private List<String> nodes=List.of();
+    private final String ref;private String query="";private final Set<String> expanded=new HashSet<>();private int offset,rows;
+    private final List<Button> buttons=new ArrayList<>();private record Entry(String category,String node,boolean header){}
+    private List<Entry> nodes=List.of();
     RoleJournal(FactionScreen parent,Row role){super("Role / "+role.title(),parent.view);this.parent=parent;this.role=role;this.ref=role.ref();}
     @Override boolean spread(){return true;}
     boolean universal(){return ref.equals("universal");}
@@ -32,15 +33,11 @@ final class RoleJournal extends FactionPanel {
     @Override protected void init(){
         resetLayout();
         buttons.clear();int middle=bookMiddle(),x=20,w=middle-x-9,x2=middle+10,w2=journalWidth()-x2-20;
-        button(x,49,w,ROW_H,"Category: "+category,view.can("permission.view"),()->{
-            var categories=new TreeSet<String>();for(String n:catalog())categories.add(n.substring(0,n.indexOf('.')));
-            var all=new ArrayList<String>();all.add("All");all.addAll(categories);choose("Permission category",all,c->{category=c;offset=0;rebuildWidgets();});
-        });
-        EditBox search=field(x,71,w,ROW_H,Component.literal("Search"));search.setHint(Component.literal("Search permissions..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
-        rows=Math.max(1,(journalHeight()-126)/ROW);
-        for(int i=0;i<rows;i++){int index=i;buttons.add(button(x,93+i*ROW,w-BAR-2,ROW_H,"",true,()->{if(offset+index<nodes.size())scope(nodes.get(offset+index));}));}
+        EditBox search=field(x,49,w,ROW_H,Component.literal("Search"));search.setHint(Component.literal("Search permissions..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
+        rows=Math.max(1,(journalHeight()-105)/ROW);
+        for(int i=0;i<rows;i++){int index=i;buttons.add(rowButton(x,73+i*ROW,w-BAR-2,ROW_H,"",true,()->openEntry(index)));}
         int y=journalHeight()-53;
-        scrollList(x,93,w,rows*ROW,rows,()->nodes.size(),()->offset,v->{offset=v;refreshRows();});
+        scrollList(x,73,w,rows*ROW,rows,()->nodes.size(),()->offset,v->{offset=v;refreshRows();});
         button(x2,y,w2,ROW_H,"Back",true,this::onClose);
         if(!universal()){
             button(x2,65,w2,ROW_H,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
@@ -52,32 +49,43 @@ final class RoleJournal extends FactionPanel {
         search.setResponder(v->{query=v;offset=0;refreshRows();});refreshRows();
     }
     private void refreshRows(){
-        var all=new ArrayList<String>();String last="";
-        for(String n:new TreeSet<>(catalog())){
-            String cat=n.substring(0,n.indexOf('.'));
-            if(!category.equals("All")&&!category.equals(cat))continue;
-            if(!cat.equals(last)){all.add(cat+".*");last=cat;}all.add(n);
+        var categories=new TreeMap<String,List<String>>();
+        String q=query.toLowerCase(Locale.ROOT);
+        for(String n:new TreeSet<>(catalog()))if(n.contains(q))categories.computeIfAbsent(n.substring(0,n.indexOf('.')),k->new ArrayList<>()).add(n);
+        var all=new ArrayList<Entry>();
+        for(var group:categories.entrySet()){
+            String cat=group.getKey();all.add(new Entry(cat,"",true));
+            if(expanded.contains(cat)||!q.isBlank()){
+                all.add(new Entry(cat,cat+".*",false));
+                for(String n:group.getValue())all.add(new Entry(cat,n,false));
+            }
         }
-        nodes=all.stream().filter(n->n.contains(query.toLowerCase(Locale.ROOT))).toList();
-        offset=clampOffset(offset,nodes.size(),rows);
+        nodes=all;offset=clampOffset(offset,nodes.size(),rows);
         for(int i=0;i<buttons.size();i++){
             Button b=buttons.get(i);int n=offset+i;b.visible=n<nodes.size();b.active=b.visible&&view.can("permission.view");
-            if(b.visible){String node=nodes.get(n);b.setMessage(Component.literal(node.endsWith(".*")?"[All] "+node:node));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(node.endsWith(".*")?"Edit every permission in this category":node)));}
+            if(b.visible){Entry e=nodes.get(n);boolean open=expanded.contains(e.category)||!q.isBlank();
+                categoryButton(b,e.header);
+                String label=e.header?(open?"v  ":">  ")+e.category.toUpperCase(Locale.ROOT):"  "+(e.node.endsWith(".*")?"All "+e.category:e.node);
+                b.setMessage(Component.literal(label));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(e.header?e.category:e.node)));
+            }
         }
     }
+    private void openEntry(int index){
+        if(offset+index>=nodes.size())return;Entry e=nodes.get(offset+index);
+        if(e.header){if(!expanded.add(e.category))expanded.remove(e.category);refreshRows();return;}
+        scope(e.node);
+    }
     private void scope(String node){
-        if(!universal()&&admin(node)){
-            if(ref.equals("everyone")||ref.equals("outsiders")){feedback="Administrative permissions require internal member roles.";return;}
-            minecraft.setScreen(new RolePermissionPanel(this,role,node,"faction"));return;
-        }
-        choose("Where should "+node+" apply?",List.of("Faction","Territory","Group"),type->{
-            if(type.equals("Faction"))minecraft.setScreen(new RolePermissionPanel(this,role,node,"faction"));
+        if(!universal()&&admin(node)&&(ref.equals("everyone")||ref.equals("outsiders"))){feedback="Administrative permissions require internal member roles.";return;}
+        var regions=!universal()&&admin(node)?List.of("Apply everywhere"):List.of("Apply everywhere","Apply to group","Apply to individual territory");
+        choose("Regions",regions,type->{
+            if(type.equals("Apply everywhere"))minecraft.setScreen(new RolePermissionPanel(this,role,node,"faction","Everywhere"));
             else{
-                String page=type.equals("Territory")?"Claims":"Groups",prefix=type.equals("Territory")?"claim ":"group ";
-                var entries=view.rows(page);
-                choose("Select "+type.toLowerCase(Locale.ROOT),entries.stream().map(r->r.title()+" | "+r.ref()).toList(),v->{
+                boolean territory=type.equals("Apply to individual territory");
+                var entries=view.rows(territory?"Claims":"Groups");
+                choose(territory?"Territory":"Groups",entries.stream().map(r->r.title()+" | "+r.ref()).toList(),v->{
                     Row target=entries.stream().filter(r->(r.title()+" | "+r.ref()).equals(v)).findFirst().orElseThrow();
-                    minecraft.setScreen(new RolePermissionPanel(this,role,node,prefix+q(target.ref())));
+                    minecraft.setScreen(new RolePermissionPanel(this,role,node,(territory?"claim ":"group ")+q(target.ref()),target.title()));
                 });
             }
         });
@@ -103,7 +111,7 @@ final class RoleJournal extends FactionPanel {
         text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,role.subtitle(),x,49,w,MUTED);
         if(!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
         
-        if(nodes.isEmpty())text(g,"No visible permissions",20,97,(journalWidth()-50)/2,MUTED);
+        if(nodes.isEmpty())text(g,"No visible permissions",20,77,(journalWidth()-50)/2,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}

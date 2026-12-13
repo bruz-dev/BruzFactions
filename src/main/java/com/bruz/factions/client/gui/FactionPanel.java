@@ -8,6 +8,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.IntConsumer;
@@ -17,8 +19,8 @@ import java.util.List;
 abstract class FactionPanel extends Screen {
     protected GuiView view;
     protected String feedback="";
-    protected static final int BG=0xFF392419,PANEL=0xFFF1DEB7,LINE=0xFFB99A68,TEXT=0xFF39281D,MUTED=0xFF705C45;
-    static final int ROW=22, ROW_H=20, DOUBLE_ROW=26, BAR=8;
+    protected static final int BG=0xFF17191D,PANEL=0xFF22252B,LINE=0xFF74664E,TEXT=0xFFE8E0D2,MUTED=0xFFB5AC9D,GOLD=0xFFD6B57C,LIST_BG=0xFF15171B,CARD=0xFF282C33,CARD_EDGE=0xFF45434A;
+    static final int ROW=24, ROW_H=20, DOUBLE_ROW=32, BAR=8;
     private record FieldBounds(EditBox field,int x,int y,int w,int h){}
     private final List<FieldBounds> fields=new ArrayList<>();
     private record Scroll(int x,int y,int w,int h,int visible,IntSupplier count,IntSupplier offset,IntConsumer move){
@@ -36,20 +38,46 @@ abstract class FactionPanel extends Screen {
         scrolls.add(new Scroll(x,y,w,Math.max(1,h),Math.max(1,visible),count,offset,move));
     }
     static int clampOffset(int offset,int count,int visible){return Math.clamp(offset,0,Math.max(0,count-visible));}
+    static void border(GuiGraphics g,int x,int y,int w,int h,int color){
+        if(w<2||h<2)return;
+        g.fill(x,y,x+w,y+1,color);g.fill(x,y+h-1,x+w,y+h,color);
+        g.fill(x,y+1,x+1,y+h-1,color);g.fill(x+w-1,y+1,x+w,y+h-1,color);
+    }
+    static void listCard(GuiGraphics g,int x,int y,int w,int h,boolean selected,boolean category){
+        g.fill(x,y,x+w,y+h,selected?0xFF51452F:category?0xFF343139:CARD);
+        border(g,x,y,w,h,selected?GOLD:category?LINE:CARD_EDGE);
+        if(category)g.fill(x+1,y+1,x+3,y+h-1,GOLD);
+    }
+    private void drawListFrames(GuiGraphics g){
+        for(var s:scrolls){
+            g.fill(s.x-2,s.y-2,s.x+s.w+1,s.y+s.h+1,LIST_BG);
+            border(g,s.x-2,s.y-2,s.w+3,s.h+3,LINE);
+            border(g,s.x-1,s.y-1,s.w+1,s.h+1,0xFF32343A);
+            g.fill(s.x-2,s.y-2,s.x+3,s.y-1,GOLD);g.fill(s.x+s.w-4,s.y+s.h,s.x+s.w+1,s.y+s.h+1,GOLD);
+        }
+    }
+    static Component heading(String value){return Component.literal(value.toUpperCase(Locale.ROOT)).withStyle(st->st.withFont(ResourceLocation.fromNamespaceAndPath("bruzfactions","journal_title")));}
+    static void fancy(GuiGraphics g,net.minecraft.client.gui.Font font,String value,int x,int y,int w,float maxScale,int color){
+        Component title=heading(value);
+        int tw=font.width(title);if(tw<=0||w<=0)return;
+        float scale=Math.min(maxScale,(float)w/tw);
+        g.pose().pushPose();g.pose().translate(x+(w-tw*scale)/2f,y,0);g.pose().scale(scale,scale,1);
+        g.drawString(font,title,0,0,color,false);g.pose().popPose();
+    }
     private void drawControls(GuiGraphics g){
         for(var f:fields){
-            g.fill(f.x,f.y,f.x+f.w,f.y+f.h,0xFF795A3D);
-            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+f.h-1,f.field.isFocused()?0xFF49382B:0xFF382B22);
-            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+2,0xFF231A14);
-            if(f.field.isFocused())g.fill(f.x,f.y+f.h-1,f.x+f.w,f.y+f.h,0xFFE0B66C);
+            g.fill(f.x,f.y,f.x+f.w,f.y+f.h,LINE);
+            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+f.h-1,f.field.isFocused()?0xFF151B22:0xFF101317);
+            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+2,0xFF0C0E11);
+            if(f.field.isFocused())g.fill(f.x,f.y+f.h-1,f.x+f.w,f.y+f.h,GOLD);
         }
         for(var s:scrolls){
             int x=s.barX(),y=s.y,h=s.h;
-            g.fill(x+2,y,x+6,y+h,0xFFDCC49B);
+            g.fill(x+2,y,x+6,y+h,0xFF30343C);
             if(s.max()>0){
                 int top=s.top();
-                g.fill(x+1,top,x+7,top+s.thumb(),0xFF977348);
-                g.fill(x+2,top+1,x+3,top+s.thumb()-1,0xFFCAAA73);
+                g.fill(x+1,top,x+7,top+s.thumb(),0xFF88734F);
+                g.fill(x+2,top+1,x+3,top+s.thumb()-1,GOLD);
             }
         }
     }
@@ -124,35 +152,36 @@ abstract class FactionPanel extends Screen {
     @Override public void renderBackground(GuiGraphics graphics,int mouseX,int mouseY,float partialTick){}
     void frame(GuiGraphics g,int mx,int my){
         clippedText=null;localMouseX=mx-originX();localMouseY=my-originY();
-        g.fill(0,0,width,height,0x330C0805);
+        g.fill(0,0,width,height,0x44080A0D);
         g.pose().pushPose();g.pose().translate(originX(),originY(),0);
         int l=bookLeft(),r=bookRight(),b=journalHeight()-7,m=bookMiddle();
-        g.fill(l+3,9,r+3,b+3,0x9921130D);
-        g.fill(l,5,r,b,0xFF37251C);
+        g.fill(l+3,9,r+3,b+3,0xAA07080A);
+        g.fill(l,5,r,b,0xFF101215);
         g.fill(l+1,6,r-1,b-1,0xFF795032);
-        g.fill(l+3,8,r-3,b-3,0xFFA87946);
-        g.fill(l+5,10,r-5,b-5,0xFFC6A16D);
-        g.fill(l+7,11,r-7,b-7,0xFFE2C393);
+        g.fill(l+3,8,r-3,b-3,0xFF574936);
+        g.fill(l+5,10,r-5,b-5,0xFF88714F);
+        g.fill(l+7,11,r-7,b-7,0xFF33343B);
         g.fill(l+9,13,r-9,b-9,PANEL);
-        g.fill(l+10,14,r-10,b-10,0xFFF5E3BD);
-        g.fill(l+12,15,r-12,16,0xFFFBEDCD);
-        g.fill(l+10,b-11,r-10,b-10,0xFFDBC092);
+        g.fill(l+10,14,r-10,b-10,PANEL);
+        g.fill(l+12,15,r-12,16,0xFF3B3C43);
+        g.fill(l+10,b-11,r-10,b-10,0xFF181B20);
         if(spread()){
-            g.fill(m-4,13,m+4,b-9,0xFFE2C89C);
-            g.fill(m-2,13,m+2,b-9,0xFFC7A577);
-            g.fill(m-1,13,m,b-9,0xFF94704B);
-            g.fill(m+2,13,m+3,b-9,0xFFFBEBCD);
+            g.fill(m-4,13,m+4,b-9,0xFF292B31);
+            g.fill(m-2,13,m+2,b-9,0xFF181B20);
+            g.fill(m-1,13,m,b-9,0xFF0E1013);
+            g.fill(m+2,13,m+3,b-9,0xFF42434A);
         }
         for(int i=0;i<4;i++){
             int x=i%2==0?l+3:r-11,y=i<2?8:b-11;
-            g.fill(x,y,x+8,y+5,0xFF936536);
-            g.fill(x+1,y+1,x+7,y+4,0xFFDDB574);
-            g.fill(x+3,y+1,x+5,y+4,0xFFFBE0A2);
+            g.fill(x,y,x+8,y+5,0xFF685438);
+            g.fill(x+1,y+1,x+7,y+4,0xFFB3925D);
+            g.fill(x+3,y+1,x+5,y+4,GOLD);
         }
         int x=l+15;
         text(g,getTitle().getString(),x,20,(spread()?m:r)-x-10,TEXT);
         g.fill(x,31,spread()?m-8:r-13,32,LINE);
         if(spread())g.fill(m+8,31,r-13,32,LINE);
+        drawListFrames(g);
         int fy=journalHeight()-28;
         if(!feedback.isEmpty()){g.fill(x,fy-3,r-13,fy-2,LINE);text(g,feedback,x,fy,r-x-13,MUTED);}
     }
@@ -168,9 +197,18 @@ abstract class FactionPanel extends Screen {
         Button b=new FlatButton(originX()+x,originY()+y,Math.max(1,w),h,Component.literal(title),v->action.run(),accent());
         b.active=enabled;b.setTooltip(Tooltip.create(Component.literal(title)));addRenderableWidget(b);return b;
     }
+    Button rowButton(int x,int y,int w,int h,String title,boolean enabled,Runnable action){
+        Button b=button(x,y,w,h,title,enabled,action);((FlatButton)b).card=true;return b;
+    }
+    Button centerButton(int x,int y,int w,int h,String title,boolean enabled,Runnable action){
+        Button b=button(x,y,w,h,title,enabled,action);((FlatButton)b).center=true;return b;
+    }
+    static void categoryButton(Button b,boolean category){((FlatButton)b).category=category;}
+    static void selectedButton(Button b,boolean selected){((FlatButton)b).selected=selected;}
     /** Journal widgets retain vanilla keyboard and narration behaviour. */
     static final class FlatButton extends Button {
         private final int accent;
+        private boolean card,center,category,selected;
         FlatButton(int x,int y,int w,int h,Component label,OnPress action,int accent){super(x,y,w,h,label,action,DEFAULT_NARRATION);this.accent=accent;}
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float partial){
             int x=getX(),y=getY(),w=getWidth(),h=getHeight();
@@ -179,15 +217,16 @@ abstract class FactionPanel extends Screen {
             String[] lines=getMessage().getString().split("\\n",2);
             String label=fit(font,lines[0],Math.max(0,w-10));
             boolean danger=lines[0].matches("(?i)^(delete|disband|unclaim|kick|ban|leave|transfer|revoke).*");
-            int ink=active?(danger?0xFF923D32:0xFF594021):0xFF9B896C;
-            if(lines[0].contains(" | ALLOW")||lines[0].equalsIgnoreCase("allow"))ink=active?0xFF356437:0xFF9B896C;
-            else if(lines[0].contains(" | DENY")||lines[0].equalsIgnoreCase("deny"))ink=active?0xFF923D32:0xFF9B896C;
-            if(hover){g.fill(x,y,x+w,y+h,0x22AB7944);g.fill(x,y+3,x+2,y+h-3,0xFFAD793F);}
+            int ink=active?(danger?0xFFF09891:GOLD):0xFF85828A;
+            if(lines[0].contains(" | ALLOW")||lines[0].equalsIgnoreCase("allow"))ink=active?0xFF9DD2A0:0xFF85828A;
+            else if(lines[0].contains(" | DENY")||lines[0].equalsIgnoreCase("deny"))ink=active?0xFFF09891:0xFF85828A;
+            if(card){listCard(g,x,y,w,h,selected||hover,category);if(!danger&&!lines[0].contains(" | ALLOW")&&!lines[0].contains(" | DENY"))ink=active?(category?GOLD:TEXT):MUTED;}
+            else if(hover){g.fill(x,y,x+w,y+h,0x334F515D);g.fill(x,y+3,x+2,y+h-3,GOLD);}
             if(isFocused())g.fill(x,y+h-1,x+w,y+h,0xFFAD793F);
-            int ty=lines.length>1&&h>=24?y+4:y+(h-8)/2;
-            g.drawString(font,label,x+5,ty,ink,false);
-            if(active&&!label.isEmpty())g.fill(x+5,ty+9,x+5+font.width(label),ty+10,ink);
-            if(lines.length>1&&h>=24)g.drawString(font,fit(font,lines[1],Math.max(0,w-10)),x+5,y+15,MUTED,false);
+            int ty=lines.length>1&&h>=24?y+5:y+(h-8)/2,tx=center?x+(w-font.width(label))/2:x+5;
+            g.drawString(font,label,tx,ty,ink,false);
+            if(active&&!card&&!label.isEmpty())g.fill(tx,ty+9,tx+font.width(label),ty+10,ink);
+            if(lines.length>1&&h>=24)g.drawString(font,fit(font,lines[1],Math.max(0,w-10)),x+5,y+17,MUTED,false);
 
         }
     }
@@ -205,15 +244,13 @@ abstract class FactionPanel extends Screen {
             int xx=getX(),yy=getY();boolean hover=isHoveredOrFocused();
             int w=getWidth(),h=getHeight();
             g.fill(xx+2,yy+2,xx+w,yy+h+1,0x66302118);
-            g.fill(xx,yy,xx+w,yy+h,0xFF543828);
-            g.fill(xx+1,yy+1,xx+w-1,yy+h-1,selected?0xFF58644A:hover?0xFF9A7046:0xFF745038);
-            g.fill(xx+2,yy+2,xx+w-2,yy+3,selected?0xFFF0D18C:0xFFB78D56);
-            g.fill(xx+2,yy+h-3,xx+w-2,yy+h-2,0xFF4A3527);
-            if(selected||hover)g.fill(xx+2,yy+3,xx+4,yy+h-3,0xFFF0D18C);
+            g.fill(xx,yy,xx+w,yy+h,0xFF101215);
+            g.fill(xx+1,yy+1,xx+w-1,yy+h-1,selected?0xFF464032:hover?0xFF373942:0xFF24272E);
+            g.fill(xx+2,yy+2,xx+w-2,yy+3,selected?GOLD:LINE);
+            g.fill(xx+2,yy+h-3,xx+w-2,yy+h-2,0xFF15171B);
+            if(selected||hover)g.fill(xx+2,yy+3,xx+4,yy+h-3,GOLD);
             var font=net.minecraft.client.Minecraft.getInstance().font;
-            String label=fit(font,getMessage().getString(),w-10);int ty=yy+(h-8)/2;
-            g.drawString(font,label,xx+6,ty,0xFFF5E4BE,false);
-            g.fill(xx+6,ty+9,xx+6+font.width(label),ty+10,0xFFF5E4BE);
+            fancy(g,font,getMessage().getString(),xx+6,yy+(h-9)/2,w-12,1.1f,selected?GOLD:TEXT);
 
         }
     }
