@@ -19,6 +19,10 @@ public final class GuiNetwork {
     private static final Gson JSON=new Gson();
     private static final int LIMIT=128, MAX_JSON=220000;
     public static Consumer<GuiView> clientView=v->{};
+    private record Request(int tick,long revision){}
+    private static final Map<UUID,Request> requests=new HashMap<>();
+    static void forget(UUID player){requests.remove(player);}
+    static void clear(){requests.clear();}
     private GuiNetwork(){}
     public record ViewPacket(String json) implements CustomPacketPayload {
         public static final Type<ViewPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"faction_view"));
@@ -30,6 +34,12 @@ public final class GuiNetwork {
     }
     static void send(ServerPlayer player,boolean open){send(player,open,"");}
     static void send(ServerPlayer player,boolean open,String scope){
+        int tick=player.getServer().getTickCount();
+        var previous=requests.get(player.getUUID());
+        if(previous!=null&&previous.revision==FactionCommands.revision&&tick-previous.tick<2){
+            BruzFactions.tell(player,"GUI refresh throttled. Use Refresh again.");return;
+        }
+        requests.put(player.getUUID(),new Request(tick,FactionCommands.revision));
         String json=JSON.toJson(snapshot(player,open,scope));
         if(json.length()>MAX_JSON||json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>MAX_JSON){
             BruzFactions.tell(player,"Faction view is too large; use the faction commands.");return;
