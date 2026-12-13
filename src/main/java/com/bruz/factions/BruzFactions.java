@@ -38,9 +38,9 @@ public final class BruzFactions {
     void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS))e.accept(CLAIM_ITEM.get());}
     void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
     void stopping(ServerStoppingEvent e){flush();}
-    void stopped(ServerStoppedEvent e){store=null;server=null;bypass.clear();chat.clear();borders.clear();debug.clear();Protection.clear();FactionCommands.clear();}
+    void stopped(ServerStoppedEvent e){store=null;server=null;bypass.clear();chat.clear();borders.clear();debug.clear();Protection.clear();FactionCommands.clear();ClaimMapBridge.clear();}
     void save(LevelEvent.Save e){if(e.getLevel() instanceof ServerLevel l&&l.dimension()==Level.OVERWORLD)flush();}
-    void tick(ServerTickEvent.Post e){if(store==null)return;Protection.tick(e.getServer());if(e.getServer().getTickCount()%200==0)flush();}
+    void tick(ServerTickEvent.Post e){if(store==null)return;Protection.tick(e.getServer());ClaimMapBridge.sync.accept(e.getServer());if(e.getServer().getTickCount()%200==0)flush();}
     static void flush(){if(store!=null)try{store.save();}catch(Exception e){LOGGER.error("BruzFactions save failed; state remains dirty",e);}}
     public static State state(){if(store==null)throw new IllegalStateException("Faction data unavailable");return store.state;}
     public static String dim(Level l){return l.dimension().location().toString();}
