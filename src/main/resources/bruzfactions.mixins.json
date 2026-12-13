@@ -8,7 +8,10 @@
     "HopperMixin",
     "FluidMixin",
     "DestroyMixin",
-    "MenuMixin"
+    "MenuMixin",
+    "TurtleBrainMixin",
+    "TurtlePlayerMixin",
+    "FireMixin"
   ],
   "injectors": {
     "defaultRequire": 1
