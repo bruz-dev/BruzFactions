@@ -32,7 +32,8 @@ final class ClaimRuleScreen extends Screen {
     private String target(){if(kind<3)return KINDS[kind];String s=subject.getValue();if(!s.matches("[A-Za-z0-9_-]{1,32}")){feedback="Enter a valid subject name.";return null;}return KINDS[kind]+" "+s;}
     private void set(String state){String s=target();if(s==null)return;String n=node.getValue();if(!n.matches("[a-z]+\\.([a-z_]+|\\*)")){feedback="Enter a node such as block.break or turtle.*.";return;}send("f perm set claim "+ref+" "+s+" \""+n+"\" "+state);}
     private void send(String cmd){feedback=ClaimMapClient.send(cmd)?"Request sent. See game chat for the server result.":"BruzFactions server commands not available.";}
-    @Override public void render(GuiGraphics g,int mx,int my,float partial){renderBackground(g,mx,my,partial);int x=width/2-150,y=Math.max(30,(height-176)/2);g.drawCenteredString(font,title,width/2,y-18,0xFFFFFF);g.drawString(font,"Permission node",x,y+33,0xFFFFFF);super.render(g,mx,my,partial);g.drawCenteredString(font,feedback,width/2,y+136,0xCCCCCC);}
+    @Override public void render(GuiGraphics g,int mx,int my,float partial){renderBackground(g,mx,my,partial);int x=width/2-150,y=Math.max(30,(height-176)/2);g.drawCenteredString(font,title,width/2,y-18,0xFFFFFF);g.drawString(font,"Permission node",x,y+33,0xFFFFFF);super.render(g,mx,my,partial);g.drawCenteredString(font,font.plainSubstrByWidth(feedback,Math.max(40,width-20)),width/2,y+136,0xCCCCCC);}
+    void result(String value){feedback=value;}
     @Override public void onClose(){minecraft.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}
 }
