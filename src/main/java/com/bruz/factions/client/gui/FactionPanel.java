@@ -18,6 +18,15 @@ abstract class FactionPanel extends Screen {
     void update(GuiView next){view=next;rebuildWidgets();}
     int accent(){var format=ChatFormatting.getByName(view.color());Integer rgb=format==null?null:format.getColor();return 0xFF000000|(rgb==null?0x80B8C9:rgb);}
     void text(GuiGraphics g,String s,int x,int y,int w,int color){g.drawString(font,font.plainSubstrByWidth(s==null?"":s,Math.max(0,w)),x,y,color,false);}
+    /**
+     * Screen.render invokes renderBackground before drawing widgets. Journal
+     * subclasses already draw their frame and labels before calling super.render,
+     * so the vanilla background pass would blur those foreground elements.
+     * frame() supplies the journal's own background and world dimming instead.
+     */
+    @Override public void renderBackground(GuiGraphics graphics,int mouseX,int mouseY,float partialTick){
+        // Intentionally empty: no late blur or darkening over the journal.
+    }
     int bookRight(){return width-7;}
     void frame(GuiGraphics g){
         int r=bookRight(),b=height-7,m=(r+7)/2;
