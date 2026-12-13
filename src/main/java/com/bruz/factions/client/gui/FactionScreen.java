@@ -106,7 +106,7 @@ final class FactionScreen extends FactionPanel {
     }
     private void territory(){
         if(!dimensions().contains(dimension)){dimension=dimensions().stream().findFirst().orElse("minecraft:overworld");fitted=false;}
-        mapX=x1;mapY=74;mapW=leftW;mapH=Math.max(1,journalHeight()-146);
+        mapX=x1;mapY=74;mapW=leftW;mapH=Math.max(1,journalHeight()-(journalHeight()>=210?154:146));
         if(!fitted)fit();
         int w=(leftW-6)/3;
         button(x1,51,w,18,"Dimension",true,()->choose("Dimension",dimensions(),d->{dimension=d;fitted=false;rebuildWidgets();}));
@@ -227,8 +227,11 @@ final class FactionScreen extends FactionPanel {
             text(g,view.faction(),x1,51,leftW,TEXT);
             text(g,view.settings().getOrDefault("online","0")+" / "+view.memberCount()+" online",x1,64,leftW,TEXT);
             text(g,view.claimCount()+" / "+view.claimLimit()+" claims",x1,76,leftW,TEXT);
-            text(g,view.description(),x1,88,leftW,MUTED);
-            int y=102,limit=journalHeight()-(journalHeight()>=190?82:59);for(Row member:view.rows("Members"))if("true".equals(member.data().get("online"))&&y<limit){text(g,member.title()+" | "+member.subtitle(),x1,y,leftW,MUTED);y+=12;}
+            int descriptionY=88;int descriptionLines=journalHeight()>=220?2:1;
+            String description=view.description();
+            if(descriptionLines==2&&font.width(description)>leftW){String first=font.plainSubstrByWidth(description,leftW);int space=first.lastIndexOf(' ');if(space>0)first=first.substring(0,space);text(g,first,x1,descriptionY,leftW,MUTED);text(g,description.substring(first.length()).stripLeading(),x1,descriptionY+11,leftW,MUTED);}
+            else text(g,description,x1,descriptionY,leftW,MUTED);
+            int y=102+(descriptionLines-1)*11,limit=journalHeight()-(journalHeight()>=190?82:59);for(Row member:view.rows("Members"))if("true".equals(member.data().get("online"))&&y<limit){text(g,member.title()+" | "+member.subtitle(),x1,y,leftW,MUTED);y+=12;}
             text(g,"Announcements",x2,39,rightW,TEXT);
             var latest=view.rows("Chat").reversed().stream().filter(m->"true".equals(m.data().get("announcement"))).findFirst();
             text(g,latest.map(Row::title).orElse("No announcements"),x2,51,rightW,0xFF994A20);

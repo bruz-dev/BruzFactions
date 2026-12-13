@@ -46,7 +46,7 @@ final class RoleJournal extends FactionPanel {
             button(x2,65,w2,17,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
             if(!builtin()){
                 button(x2,84,w2,17,"Automatic faction links",view.isOwner(),this::links);
-                button(x2,103,w2,17,"Role settings",view.isOwner(),()->choose("Role settings",List.of("Rename","Duplicate","Make default","Delete"),this::manage));
+                button(x2,102,w2,16,"Role settings",view.isOwner(),()->choose("Role settings",List.of("Rename","Duplicate","Make default","Delete"),this::manage));
             }
         }
         search.setResponder(v->{query=v;offset=0;refreshRows();});refreshRows();

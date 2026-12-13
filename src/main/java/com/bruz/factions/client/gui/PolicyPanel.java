@@ -16,7 +16,7 @@ final class PolicyPanel extends FactionPanel {
     private int offset,rowCount;
     private final List<Button> rows=new ArrayList<>();private Button prev,next;
     private List<Policy> filtered=List.of();private List<Row> personalRows=List.of();
-    PolicyPanel(FactionScreen parent,String scope,String label){super("Permissions",parent.view);this.parent=parent;this.scope=scope;this.label=label;}
+    PolicyPanel(FactionScreen parent,String scope,String label){super("Permissions / "+label,parent.view);this.parent=parent;this.scope=scope;this.label=label;}
     @Override void update(GuiView next){parent.view=next;if(!next.can("permission.view")||!next.member()){minecraft.setScreen(parent);return;}super.update(next);}
     @Override void refresh(){var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scope);}
     @Override protected void init(){
@@ -92,7 +92,7 @@ final class PolicyPanel extends FactionPanel {
         if(!scope.equals(view.settings().get("policyScope")))text(g,"Loading permission details...",20,90,journalWidth()-40,MUTED);
         else if(universal&&filtered.isEmpty())text(g,"No matching universal nodes.",20,90,journalWidth()-40,MUTED);
         else if(!universal&&personalRows.isEmpty())text(g,"No matching explicit rules. Use New rule to add one.",20,90,journalWidth()-40,MUTED);
-        if(!universal&&"true".equals(view.settings().get("policyRuleLimit")))text(g,"Rule list capped; use commands for remaining rules.",20,journalHeight()-65,journalWidth()-40,MUTED);
+        if(!universal&&journalHeight()>=190&&"true".equals(view.settings().get("policyRuleLimit")))text(g,"Rule list capped; use commands for remaining rules.",20,journalHeight()-65,journalWidth()-40,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}
