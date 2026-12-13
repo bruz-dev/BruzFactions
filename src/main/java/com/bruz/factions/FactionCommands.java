@@ -144,7 +144,7 @@ public final class FactionCommands {
         Faction f=st.own(id);
         if(op.startsWith("perm ")){permissions(c,op,false);return;}
         switch(op){
-            case "disband" -> {owner(f,s);require(st.owned(f).isEmpty(),"Remove all physical claims first.");if(!confirm(c,false))return;st.delete(f);mutation(s,f,"faction","Disbanded "+f.name);}
+            case "disband" -> {owner(f,s);require(st.claimCount(f)==0,"Remove all physical claims first.");if(!confirm(c,false))return;st.delete(f);mutation(s,f,"faction","Disbanded "+f.name);}
             case "rename" -> {permit(f,s,"faction.rename");st.rename(f,n);mutation(s,f,"faction","Renamed to "+n);}
             case "transfer" -> {owner(f,s);String uid=known(s,p);require(f.members.containsKey(uid),"Target must be a member.");if(!confirm(c,false))return;st.transfer(f,uid);mutation(s,f,"faction","Ownership transferred to "+who(uid));}
             case "leave" -> {st.removeMember(f,id);mutation(s,f,"membership",who(id)+" left");chat.remove(player(s).getUUID());}
@@ -161,7 +161,7 @@ public final class FactionCommands {
             case "rank info" -> {String name=get(c,"rank");if(Set.of("everyone","members","outsiders").contains(name)){int count=name.equals("everyone")?st.players.size():name.equals("members")?f.members.size():Math.max(0,st.players.size()-f.members.size());say(s,name+" priority="+f.builtinPriority(name)+"; players="+count);return;}Rank r=f.rank(name);say(s,r.name+" priority="+r.priority+"; players="+st.roleCount(f,r)+"; default="+r.id.equals(f.defaultRank));}
             case "rank create","rank delete","rank rename","rank copy","rank priority","rank assign","rank unassign","rank default","rank link","rank unlink" -> {rank(c,f,op,false);}
             case "claim list" -> page(s,st.owned(f).stream().map(FactionCommands::label).toList(),page);
-            case "claim limits" -> say(s,st.owned(f).size()+" / "+(f.limit<0?store.config.claimLimit:f.limit));
+            case "claim limits" -> say(s,st.claimCount(f)+" / "+(f.limit<0?store.config.claimLimit:f.limit));
             case "claim rename" -> {permit(f,s,"claim.configure");Claim cl=claim(s,f,ref);if(n==null||n.equalsIgnoreCase(cl.defaultName()))cl.name="";else{name(n);require(st.owned(f).stream().noneMatch(v->v!=cl&&v.displayName().equalsIgnoreCase(n)),"Claim name already used.");cl.name=n;}mutation(s,f,"claims","Renamed claim: "+label(cl));}
             case "claim priority" -> {owner(f,s);Claim cl=claim(s,f,ref);setRegionPriority(cl,integer(get(c,"priority"),0,100));mutation(s,f,"permissions","Chunk priority updated");}
             case "group priority" -> {owner(f,s);Group g=f.group(get(c,"group"));setRegionPriority(g,integer(get(c,"priority"),0,100));mutation(s,f,"permissions","Group priority updated");}
@@ -215,7 +215,7 @@ public final class FactionCommands {
         case "faction list"->page(s,st.factions.values().stream().map(v->v.name+" | "+v.id).toList(),null);
         case "faction info"->info(s,f);
         case "faction create"->{Faction created=st.create(n,known(s,p));mutation(s,created,"faction","Admin created "+n);}
-        case "faction delete"->{require(st.owned(f).isEmpty(),"Remove claims before deleting faction.");if(!confirm(c,true))return;st.delete(f);mutation(s,f,"faction","Admin deleted "+f.name);}
+        case "faction delete"->{require(st.claimCount(f)==0,"Remove claims before deleting faction.");if(!confirm(c,true))return;st.delete(f);mutation(s,f,"faction","Admin deleted "+f.name);}
         case "faction rename"->{st.rename(f,n);mutation(s,f,"faction","Admin renamed to "+n);}
         case "faction transfer"->{String uid=known(s,p);require(f.members.containsKey(uid),"Target must be a member.");if(!confirm(c,true))return;st.transfer(f,uid);mutation(s,f,"faction","Admin transferred ownership to "+who(uid));}
         case "faction limit"->{f.limit=integer(get(c,"amount"),-1,100000);mutation(s,f,"settings","Claim limit: "+f.limit);}
@@ -225,7 +225,7 @@ public final class FactionCommands {
         case "rank assign","rank unassign"->rank(c,f,op,true);
         case "claim info","claim locate"->{Claim cl=claim(s,null,ref);say(s,label(cl)+" | "+st.factions.get(cl.faction).name+" | anchor "+cl.physicalX()+" "+cl.y+" "+cl.physicalZ());}
         case "claim remove"->{Claim cl=claim(s,null,ref);if(!confirm(c,true))return;removeClaim(s,cl,true);}
-        case "claim transfer"->{Claim cl=claim(s,null,ref);require(!cl.faction.equals(f.id),"Already owned by target.");var area=st.footprint(cl);require((long)st.owned(f).size()+area.size()<=(f.limit<0?store.config.claimLimit:f.limit),"Target claim limit reached.");if(!confirm(c,true))return;String previous=cl.faction;for(Claim part:area){part.faction=f.id;part.group=null;part.name="";part.priority=60;part.rules.clear();}changed(previous,id,"claims","Admin transferred out "+cl.ref());mutation(s,f,"claims","Admin transferred in "+cl.ref());}
+        case "claim transfer"->{Claim cl=claim(s,null,ref);require(!cl.faction.equals(f.id),"Already owned by target.");var area=st.footprint(cl);require((long)st.claimCount(f)+area.size()<=(f.limit<0?store.config.claimLimit:f.limit),"Target claim limit reached.");if(!confirm(c,true))return;String previous=cl.faction;st.transferFootprint(cl,f);changed(previous,id,"claims","Admin transferred out "+cl.ref());mutation(s,f,"claims","Admin transferred in "+cl.ref());}
         case "claim repair"->{Claim cl=claim(s,null,ref);var l=level(s,cl);BlockPos pos=anchor(cl);require(l.hasChunkAt(pos),"Chunk must be loaded.");if(matchesAnchor(l.getBlockState(pos),cl)){say(s,"Anchor already valid.");return;}require(l.getBlockState(pos).isAir(),"Anchor location occupied; clear it manually first.");require(l.setBlockAndUpdate(pos,(cl.radius==2?LARGE_CLAIM.get():CLAIM.get()).defaultBlockState()),"Failed to repair physical anchor.");mutation(s,st.factions.get(cl.faction),"claims","Repaired anchor "+cl.ref());}
         case "log","log faction","log player"->logs(c,op,f);
         case "backup"->say(s,"Created "+store.backup());case "backups"->page(s,store.backups(),null);

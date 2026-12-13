@@ -29,6 +29,11 @@ public final class State {
     public List<Audit> audit=new ArrayList<>();
     private transient Map<String,Faction> membership=new HashMap<>();
     private transient Map<String,Faction> byName=new HashMap<>();
+    private transient Map<String,Set<Claim>> claimsByFaction=new HashMap<>();
+    private transient Map<String,List<Claim>> sortedClaims=new HashMap<>();
+    private void indexClaim(Claim c){claimsByFaction.computeIfAbsent(c.faction,k->new HashSet<>()).add(c);sortedClaims.remove(c.faction);}
+    private void unindexClaim(Claim c){var set=claimsByFaction.get(c.faction);if(set!=null){set.remove(c);if(set.isEmpty())claimsByFaction.remove(c.faction);}sortedClaims.remove(c.faction);}
+    public int claimCount(Faction f){var set=claimsByFaction.get(f.id);return set==null?0:set.size();}
     public static class Rules { public Map<String,Rule> rules=new LinkedHashMap<>(); }
     public static class Rule { public Integer priority; public Map<String,String> nodes=new TreeMap<>(); }
     public static class Rank { public String id=State.id(), name; public int priority=40; public Set<String> automaticFactions=new LinkedHashSet<>(); public Rank(){} public Rank(String n){name=n;} }
@@ -80,16 +85,22 @@ public final class State {
         return roles;
     }
     public int roleCount(Faction f,Rank role){
-        Set<String> people=new HashSet<>();
-        f.members.forEach((p,roles)->{if(roles.contains(role.id))people.add(p);});
-        for(String id:role.automaticFactions){Faction foreign=factions.get(id);if(foreign!=null&&foreign!=f)people.addAll(foreign.members.keySet());}
-        return people.size();
+        int count=0;
+        for(var roles:f.members.values())if(roles.contains(role.id))count++;
+        for(String id:role.automaticFactions){Faction foreign=factions.get(id);if(foreign!=null&&foreign!=f)count+=foreign.members.size();}
+        return count;
     }
-    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();for(Faction f:factions.values()){expandLegacy(f);seedDefaults(f);f.groups.values().forEach(State::expandLegacy);require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();expandLegacy(c);require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");require(c.group==null||f.groups.containsKey(c.group),"Orphan group");require(c.radius==0||c.radius==2,"Invalid claim radius");if(c.radius==2){require(c.anchorX!=null&&c.anchorZ!=null,"Missing large claim anchor");Claim center=claim(c.dimension,c.physicalX()>>4,c.physicalZ()>>4);require(center!=null&&center.radius==2&&center.sameAnchor(c)&&center.faction.equals(c.faction),"Invalid large claim anchor");require(Math.abs((c.x>>4)-(c.physicalX()>>4))<=2&&Math.abs((c.z>>4)-(c.physicalZ()>>4))<=2,"Claim outside anchor footprint");if(center==c)for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){Claim part=claim(c.dimension,(c.x>>4)+dx,(c.z>>4)+dz);require(part!=null&&part.radius==2&&part.sameAnchor(c)&&part.faction.equals(c.faction),"Incomplete large claim footprint");}}}}
+    public Map<String,Integer> roleCounts(Faction f){
+        var counts=new HashMap<String,Integer>();
+        for(var roles:f.members.values())for(String id:roles)counts.merge(id,1,Integer::sum);
+        for(var role:f.ranks.values())for(String id:role.automaticFactions){Faction foreign=factions.get(id);if(foreign!=null&&foreign!=f)counts.merge(role.id,foreign.members.size(),Integer::sum);}
+        return counts;
+    }
+    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();claimsByFaction=new HashMap<>();sortedClaims=new HashMap<>();for(Faction f:factions.values()){expandLegacy(f);seedDefaults(f);f.groups.values().forEach(State::expandLegacy);require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();expandLegacy(c);require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");indexClaim(c);require(c.group==null||f.groups.containsKey(c.group),"Orphan group");require(c.radius==0||c.radius==2,"Invalid claim radius");if(c.radius==2){require(c.anchorX!=null&&c.anchorZ!=null,"Missing large claim anchor");Claim center=claim(c.dimension,c.physicalX()>>4,c.physicalZ()>>4);require(center!=null&&center.radius==2&&center.sameAnchor(c)&&center.faction.equals(c.faction),"Invalid large claim anchor");require(Math.abs((c.x>>4)-(c.physicalX()>>4))<=2&&Math.abs((c.z>>4)-(c.physicalZ()>>4))<=2,"Claim outside anchor footprint");if(center==c)for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){Claim part=claim(c.dimension,(c.x>>4)+dx,(c.z>>4)+dz);require(part!=null&&part.radius==2&&part.sameAnchor(c)&&part.faction.equals(c.faction),"Incomplete large claim footprint");}}}}
     public Faction factionOf(String p){return membership.get(p);}
     public Faction faction(String n){Faction f=byName.get(key(n));if(f==null)f=factions.get(n);require(f!=null,"Unknown faction: "+n);return f;}
     public Faction own(String p){Faction f=factionOf(p);require(f!=null,"You are not in a faction.");return f;}
-    public Faction create(String n,String owner){factionName(n);require(factionOf(owner)==null,"Already in a faction.");require(!byName.containsKey(key(n)),"Faction name already exists.");Faction f=new Faction();f.name=n;f.owner=owner;f.legacyMemberAccess=false;seedDefaults(f);Rank r=new Rank("default");r.priority=20;f.ranks.put(r.id,r);f.defaultRank=r.id;f.members.put(owner,new LinkedHashSet<>(Set.of(r.id)));factions.put(f.id,f);rebuild();return f;}
+    public Faction create(String n,String owner){factionName(n);require(factionOf(owner)==null,"Already in a faction.");require(!byName.containsKey(key(n)),"Faction name already exists.");Faction f=new Faction();f.name=n;f.owner=owner;f.legacyMemberAccess=false;seedDefaults(f);Rank r=new Rank("default");r.priority=20;f.ranks.put(r.id,r);f.defaultRank=r.id;f.members.put(owner,new LinkedHashSet<>(Set.of(r.id)));factions.put(f.id,f);byName.put(key(f.name),f);membership.put(owner,f);return f;}
     public static String baseline(String subject,String node){
         if(subject.equals("everyone")&&TERRITORY.contains(node))return Set.of("waystone.use","waystone.arrive").contains(node)?"allow":"deny";
         if(subject.equals("members")&&ALL.contains(node))return TERRITORY.contains(node)||node.equals("location.view")?"allow":"deny";
@@ -113,14 +124,14 @@ public final class State {
         for(String n:subject.equals("universal")?UNIVERSAL:ALL){String value=baseline(subject,n);if(value!=null)rule.nodes.put(n,value);}
         if(!rule.nodes.isEmpty())scope.rules.put(subject,rule);
     }
-    public void rename(Faction f,String n){factionName(n);require(!byName.containsKey(key(n))||byName.get(key(n))==f,"Name already exists.");f.name=n;rebuild();}
-    public void join(Faction f,String p,boolean force){require(factionOf(p)==null,"Already in a faction.");require(force||!f.bans.contains(p),"You are banned from that faction.");require(force||f.recruitment.equals("open")||f.recruitment.equals("invite")&&f.invites.contains(p),"Recruitment is closed or invitation required.");f.invites.remove(p);f.members.put(p,new LinkedHashSet<>(Set.of(f.defaultRank)));rebuild();}
-    public void removeMember(Faction f,String p){require(f.members.containsKey(p),"Not a member.");require(!f.owner.equals(p),"Transfer ownership first.");f.members.remove(p);rebuild();}
+    public void rename(Faction f,String n){factionName(n);require(!byName.containsKey(key(n))||byName.get(key(n))==f,"Name already exists.");byName.remove(key(f.name));f.name=n;byName.put(key(n),f);}
+    public void join(Faction f,String p,boolean force){require(factionOf(p)==null,"Already in a faction.");require(force||!f.bans.contains(p),"You are banned from that faction.");require(force||f.recruitment.equals("open")||f.recruitment.equals("invite")&&f.invites.contains(p),"Recruitment is closed or invitation required.");f.invites.remove(p);f.members.put(p,new LinkedHashSet<>(Set.of(f.defaultRank)));membership.put(p,f);}
+    public void removeMember(Faction f,String p){require(f.members.containsKey(p),"Not a member.");require(!f.owner.equals(p),"Transfer ownership first.");f.members.remove(p);membership.remove(p);}
     public void transfer(Faction f,String p){require(f.members.containsKey(p),"Target must be a member.");f.owner=p;}
-    public void delete(Faction f){require(owned(f).isEmpty(),"Remove all physical claims before disbanding.");factions.remove(f.id);rebuild();}
+    public void delete(Faction f){require(owned(f).isEmpty(),"Remove all physical claims before disbanding.");factions.remove(f.id);byName.remove(key(f.name));f.members.keySet().forEach(membership::remove);sortedClaims.remove(f.id);claimsByFaction.remove(f.id);}
     public static long pack(int x,int z){return (x&0xffffffffL)|((long)z<<32);}
     public Claim claim(String dim,int x,int z){var map=claims.get(dim);return map==null?null:map.get(pack(x,z));}
-    public List<Claim> owned(Faction f){return claims.values().stream().flatMap(m->m.values().stream()).filter(c->c.faction.equals(f.id)).sorted(Comparator.comparing(Claim::ref)).toList();}
+    public List<Claim> owned(Faction f){return sortedClaims.computeIfAbsent(f.id,k->claimsByFaction.getOrDefault(k,Set.of()).stream().sorted(Comparator.comparing(Claim::ref)).toList());}
     public Claim resolve(Faction f,String ref,String dim,int x,int z){Claim c=null;if(ref.equalsIgnoreCase("here"))c=claim(dim,x,z);else {String[] p=ref.split(" ");if(p.length==3){try{c=claim(p[0],Integer.parseInt(p[1]),Integer.parseInt(p[2]));}catch(NumberFormatException e){throw fail("Invalid chunk coordinates.");}}else if(f!=null)c=owned(f).stream().filter(v->v.displayName().equalsIgnoreCase(ref)).findFirst().orElse(null);}
         require(c!=null&&(f==null||c.faction.equals(f.id)),"Claim not found or not owned by your faction.");return c;}
     public Claim addClaim(Faction f,String dim,int x,int y,int z,int defaultLimit){
@@ -130,25 +141,30 @@ public final class State {
     public List<Claim> addArea(Faction f,String dim,int x,int y,int z,int radius,int defaultLimit){
         require(radius==0||radius==2,"Invalid claim radius.");
         int cx=x>>4,cz=z>>4,count=(radius*2+1)*(radius*2+1);
-        require((long)owned(f).size()+count<=(f.limit<0?defaultLimit:f.limit),"Claim limit reached (requires "+count+" free chunks).");
+        require((long)claimCount(f)+count<=(f.limit<0?defaultLimit:f.limit),"Claim limit reached (requires "+count+" free chunks).");
         for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++)
             require(claim(dim,cx+dx,cz+dz)==null,"Chunk already claimed: "+(cx+dx)+", "+(cz+dz));
         var created=new ArrayList<Claim>();var map=claims.computeIfAbsent(dim,k->new HashMap<>());
         for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
             Claim c=new Claim();c.faction=f.id;c.dimension=dim;c.x=x+dx*16;c.y=y;c.z=z+dz*16;c.radius=radius;
             if(radius>0){c.anchorX=x;c.anchorZ=z;}
-            map.put(c.chunk(),c);created.add(c);
+            map.put(c.chunk(),c);indexClaim(c);created.add(c);
         }
         return List.copyOf(created);
     }
     public List<Claim> footprint(Claim c){
         var map=claims.get(c.dimension);if(map==null)return List.of();
-        return map.values().stream().filter(c::sameAnchor).sorted(Comparator.comparing(Claim::ref)).toList();
+        var area=new ArrayList<Claim>(c.radius==2?25:1);int cx=c.physicalX()>>4,cz=c.physicalZ()>>4;
+        for(int dx=-c.radius;dx<=c.radius;dx++)for(int dz=-c.radius;dz<=c.radius;dz++){Claim part=map.get(pack(cx+dx,cz+dz));if(part!=null&&part.sameAnchor(c))area.add(part);}
+        return List.copyOf(area);
     }
     public List<Claim> removeFootprint(String dim,int x,int y,int z){
         Claim c=claim(dim,x>>4,z>>4);
         if(c==null||c.physicalX()!=x||c.y!=y||c.physicalZ()!=z)return List.of();
-        var area=footprint(c);area.forEach(v->claims.get(dim).remove(v.chunk()));return area;
+        var area=footprint(c);area.forEach(v->{claims.get(dim).remove(v.chunk());unindexClaim(v);});if(claims.get(dim).isEmpty())claims.remove(dim);return area;
+    }
+    public void transferFootprint(Claim c,Faction target){
+        for(Claim part:footprint(c)){unindexClaim(part);part.faction=target.id;part.group=null;part.name="";part.priority=60;part.rules.clear();indexClaim(part);}
     }
     public Claim removeAnchor(String dim,int x,int y,int z){
         var c=claim(dim,x>>4,z>>4);

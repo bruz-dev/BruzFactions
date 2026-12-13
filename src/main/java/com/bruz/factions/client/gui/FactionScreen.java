@@ -94,7 +94,8 @@ final class FactionScreen extends FactionPanel {
         if(command==null)return;prompt("New "+page.toLowerCase(Locale.ROOT),"",32,v->send(command+q(v)));
     }
     private List<Row> claims(){return view.rows("Claims");}
-    private List<Row> dimensionClaims(){return claims().stream().filter(r->dimension.equals(r.data().get("dimension"))).toList();}
+    private List<Row> dimensionCache=List.of();private String cachedDimension="";private GuiView cachedView;
+    private List<Row> dimensionClaims(){if(cachedView!=view||!cachedDimension.equals(dimension)){dimensionCache=claims().stream().filter(r->dimension.equals(r.data().get("dimension"))).toList();cachedDimension=dimension;cachedView=view;}return dimensionCache;}
     private int coord(Row r,String key){return Integer.parseInt(r.data().getOrDefault(key,"0"));}
     private List<String> dimensions(){var dims=new TreeSet<String>();claims().stream().map(r->r.data().get("dimension")).filter(Objects::nonNull).forEach(dims::add);if(minecraft!=null&&minecraft.player!=null)dims.add(minecraft.player.level().dimension().location().toString());return List.copyOf(dims);}
     private void resetMap(){
@@ -139,9 +140,10 @@ final class FactionScreen extends FactionPanel {
         if(targets.size()==1)minecraft.setScreen(new RoleJournal(this,targets.getFirst(),"Claims"));
         else minecraft.setScreen(new RoleJournal(this,targets));
     }
-    private List<Row> groupClaims(String group){return claims().stream().filter(r->r.data().getOrDefault("group","").equals(group)).toList();}
+    private final Map<String,List<Row>> groupCache=new HashMap<>();
+    private List<Row> groupClaims(String group){return groupCache.getOrDefault(group,List.of());}
     private void buildTree(){
-        tree.clear();for(Row g:view.rows("Groups")){tree.add(new TreeLine(g,g.title(),true));if(!collapsed.contains(g.title()))for(Row c:groupClaims(g.title()))tree.add(new TreeLine(c,g.title(),false));}
+        tree.clear();groupCache.clear();for(Row c:claims())groupCache.computeIfAbsent(c.data().getOrDefault("group",""),k->new ArrayList<>()).add(c);for(Row g:view.rows("Groups")){tree.add(new TreeLine(g,g.title(),true));if(!collapsed.contains(g.title()))for(Row c:groupClaims(g.title()))tree.add(new TreeLine(c,g.title(),false));}
         if(!groupClaims("").isEmpty()){tree.add(new TreeLine(null,"",true));if(!collapsed.contains(""))for(Row c:groupClaims(""))tree.add(new TreeLine(c,"",false));}
     }
     private int mapPixelX(int x){return mapX+mapW/2+(x-cx)*cell-cell/2;}

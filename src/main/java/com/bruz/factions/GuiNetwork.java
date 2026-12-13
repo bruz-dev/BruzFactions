@@ -37,7 +37,7 @@ public final class GuiNetwork {
     static void send(ServerPlayer player,boolean open,String scope){
         int tick=player.getServer().getTickCount();
         var previous=requests.get(player.getUUID());
-        if(previous!=null&&previous.revision==FactionCommands.revision&&tick-previous.tick<2&&!open&&Objects.equals(previous.scope,scope)){
+        if(previous!=null&&tick-previous.tick<2&&previous.revision==FactionCommands.revision&&Objects.equals(previous.scope,scope)){
             BruzFactions.tell(player,"GUI refresh throttled. Use Refresh again.");return;
         }
         requests.put(player.getUUID(),new Request(tick,FactionCommands.revision,scope));
@@ -80,7 +80,7 @@ public final class GuiNetwork {
             String subject=commandSubject(st,f,entry.getKey());if(subject==null)continue;
             var rule=entry.getValue();
             for(var node:rule.nodes.entrySet()){
-                if(!State.ALL.stream().anyMatch(n->State.matches(node.getKey(),n)))continue;
+                if(!State.ALL.contains(node.getKey()))continue;
                 if(rows.size()>=256)break;
                 String priority=Integer.toString(State.permissionPriority(f,scope,entry.getKey(),rule));
                 rows.add(row(subject+" "+node.getKey(),FactionCommands.subjectLabel(f,entry.getKey()),node.getKey()+" | "+node.getValue()+" | priority "+priority,
@@ -106,10 +106,12 @@ public final class GuiNetwork {
         Map<String,List<Row>> pages=new LinkedHashMap<>();Map<String,List<Policy>> policies=new LinkedHashMap<>();
         Map<String,String> settings=new LinkedHashMap<>();Set<String> caps=new TreeSet<>();
         List<Row> directory=new ArrayList<>();
-        for(var other:st.factions.values())if(other.visibility.equals("public")||other.invites.contains(id)||other==f)
+        int directoryCount=0;
+        for(var other:st.factions.values())if(other.visibility.equals("public")||other.invites.contains(id)||other==f){
+            directoryCount++;if(directory.size()>=LIMIT)continue;
             directory.add(row(other.name,other.name,other.members.size()+" members | "+other.recruitment,
-                "invited",Boolean.toString(other.invites.contains(id)),"color",other.color,"description",other==f||other.visibility.equals("public")?other.description:""));
-        pages.put("Directory",limited(directory));boolean truncated=directory.size()>LIMIT;
+                "invited",Boolean.toString(other.invites.contains(id)),"color",other.color,"description",other==f||other.visibility.equals("public")?other.description:""));}
+        pages.put("Directory",limited(directory));boolean truncated=directoryCount>LIMIT;
         if(f==null)return new GuiView(open,"","white","","",false,0,0,0,caps,settings,pages,policies,List.of(),truncated);
         for(String node:State.ADMIN)if(st.decision(f,null,id,node,false).allowed())caps.add(node);
         boolean owner=f.owner.equals(id);
@@ -121,12 +123,12 @@ public final class GuiNetwork {
             String name=st.playerName(e.getKey());
             var assigned=e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).sorted(Comparator.comparingInt((State.Rank role)->role.priority).reversed().thenComparing(r->r.name)).toList();
             String roles=String.join(", ",assigned.stream().map(r->r.name).toList());
-            String highest=e.getKey().equals(f.owner)?"Owner":assigned.isEmpty()?"Members":assigned.getFirst().name;
-            int priority=e.getKey().equals(f.owner)?101:e.getValue().stream().map(f.ranks::get).filter(Objects::nonNull).mapToInt(role->role.priority).max().orElse(f.builtinPriority("members"));
+            String highest=e.getKey().equals(f.owner)?"Owner":assigned.isEmpty()||f.builtinPriority("members")>assigned.getFirst().priority?"Members":assigned.getFirst().name;
+            int priority=e.getKey().equals(f.owner)?101:assigned.isEmpty()?f.builtinPriority("members"):Math.max(f.builtinPriority("members"),assigned.getFirst().priority);
             boolean online=player.getServer().getPlayerList().getPlayer(UUID.fromString(e.getKey()))!=null;
             members.add(row(name,name,(online?"Online":"Offline")+" | "+(e.getKey().equals(f.owner)?"Owner":roles),"roles",roles,"highestRole",highest,"priority",Integer.toString(priority),"online",Boolean.toString(online),"self",Boolean.toString(id.equals(e.getKey())),"owner",Boolean.toString(f.owner.equals(e.getKey()))));
         }
-        members.sort(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed().thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
+        members.sort(Comparator.comparing((Row row)->!"true".equals(row.data().get("online"))).thenComparing(Comparator.comparingInt((Row row)->Integer.parseInt(row.data().get("priority"))).reversed()).thenComparing(Row::title,String.CASE_INSENSITIVE_ORDER));
         settings.put("online",Long.toString(members.stream().filter(row->row.data().get("online").equals("true")).count()));
         pages.put("Members",List.copyOf(members.subList(0,Math.min(512,members.size()))));
         var ranks=new ArrayList<Row>();
@@ -134,8 +136,9 @@ public final class GuiNetwork {
             int count=builtin.equals("everyone")?st.players.size():builtin.equals("members")?f.members.size():Math.max(0,st.players.size()-f.members.size());
             ranks.add(row(builtin,builtin,"Priority "+f.builtinPriority(builtin)+" | "+count+" players","priority",Integer.toString(f.builtinPriority(builtin)),"builtin","true","count",Integer.toString(count),"subject",builtin,"permissionStates",caps.contains("permission.view")?permissionStates(f,builtin,State.ALL):""));
         }
+        var roleCounts=st.roleCounts(f);
         for(var r:f.ranks.values()){
-            int count=st.roleCount(f,r);
+            int count=roleCounts.getOrDefault(r.id,0);
             String links=String.join(", ",r.automaticFactions.stream().map(st.factions::get).filter(Objects::nonNull).map(other->other.name).toList());
             ranks.add(row(r.name,r.name,"Priority "+r.priority+" | "+count+" players"+(r.id.equals(f.defaultRank)?" | Default":""),"priority",Integer.toString(r.priority),"count",Integer.toString(count),"links",links,"subject","role "+quote(r.name),"builtin","false","permissionStates",caps.contains("permission.view")?permissionStates(f,"rank:"+r.id,State.ALL):""));
         }
@@ -156,9 +159,10 @@ public final class GuiNetwork {
         for(var c:claims){
             var g=c.group==null?null:f.groups.get(c.group);
             String scope="claim "+quote(c.ref());
+            if(view&&requestedScope.equals(scope))putPolicy(st,f,c,g,c,scope,settings,pages,policies);
+            if(claimRows.size()>=LIMIT)continue;
             claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"permissionStates",view?permissionStates(c,"everyone",State.TERRITORY):"","mechanicStates",view?permissionStates(c,"universal",State.UNIVERSAL):"","anchor",c.physicalX()+" "+c.y+" "+c.physicalZ(),"radius",Integer.toString(c.radius),"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
             if(view&&claimRows.size()<=LIMIT)scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));
-            if(view&&requestedScope.equals(scope))putPolicy(st,f,c,g,c,scope,settings,pages,policies);
         }
         pages.put("Claims",limited(claimRows));pages.put("Groups",limited(groups));pages.put("Permissions",List.copyOf(scopes));
         var locations=new ArrayList<Row>();
