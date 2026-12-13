@@ -28,7 +28,7 @@ abstract class FactionPanel extends Screen {
         if(connection==null){feedback="Not connected.";return;}
         feedback="Request sent...";
         connection.sendCommand(command);
-        connection.sendCommand("f ui refresh");
+        refresh();
     }
     void refresh(){var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui refresh");}
     static String q(String value){return "\""+value.replace("\\","\\\\").replace("\"","\\\"")+"\"";}
