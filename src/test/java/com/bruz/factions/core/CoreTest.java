@@ -18,6 +18,24 @@ public final class CoreTest {
         setRule(f,f,"faction:"+foreign.id,"container.open","allow");check(s.decision(f,cl,c,"container.open",false).allowed(),"foreign faction sharing");s.rename(foreign,"Traders");check(s.decision(f,cl,c,"container.open",false).allowed(),"stable faction reference");
         setRule(f,f,"rank:"+r.id,"member.invite","allow");check(s.decision(f,cl,b,"member.invite",false).allowed(),"internal administrative delegation");rejected(()->setRule(f,g,"rank:"+r.id,"member.kick","allow"));rejected(()->setRule(f,f,"faction:"+foreign.id,"member.kick","allow"));rejected(()->setRule(f,f,"everyone","unknown.node","allow"));
         Rank foreignRank=foreign.ranks.get(foreign.defaultRank);setRule(f,g,"foreignrank:"+foreign.id+":"+foreignRank.id,"machine.use","allow");check(s.decision(f,cl,c,"machine.use",false).allowed(),"foreign rank");foreignRank.name="renamed";check(s.decision(f,cl,c,"machine.use",false).allowed(),"stable rank reference");
+        // Region-wide permissions apply to members and visitors at the region priority.
+        setRule(f,f,"rank:"+r.id,"access.door","deny");
+        setRule(f,g,"everyone","access.door","allow");
+        check(s.decision(f,cl,b,"access.door",false).allowed(),"group priority beats lower role");
+        check(s.decision(f,cl,c,"access.door",false).allowed(),"group applies to outsiders");
+        check(!s.decision(f,extra,c,"access.door",false).allowed(),"group does not apply outside its territory");
+        r.priority=70;check(!s.decision(f,cl,b,"access.door",false).allowed(),"higher role beats group");
+        setRegionPriority(cl,80);setRule(f,cl,"everyone","access.door","allow");
+        check(s.decision(f,cl,b,"access.door",false).allowed(),"higher chunk beats role");
+        setRule(f,cl,"everyone","access.door","unset");
+        check(!s.decision(f,cl,b,"access.door",false).allowed(),"unset restores role precedence");
+        r.priority=40;setRegionPriority(cl,60);
+        f.rules.get("rank:"+r.id).priority=99;
+        check(permissionPriority(f,f,"rank:"+r.id,f.rules.get("rank:"+r.id))==40,"role priority overrides legacy per-rule priority");
+        f.rules.get("rank:"+r.id).priority=null;
+        rejected(()->validateSubjectWrite(f,g,"rank:"+r.id,"allow"));
+        validateSubjectWrite(f,g,"rank:"+r.id,"unset");
+        rejected(()->setRegionPriority(cl,101));
         check(!s.mapVisible(cl,c),"claims private by default");
         check(s.mapVisible(cl,b),"members see private claims");
         f.mapVisibility="public";check(s.mapVisible(cl,c),"public visible");

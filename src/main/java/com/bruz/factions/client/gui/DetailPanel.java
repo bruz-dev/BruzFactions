@@ -20,7 +20,7 @@ final class DetailPanel extends FactionPanel {
     private void greedy(List<Action> a,String label,boolean enabled,String command,String initial){add(a,label,enabled,()->prompt(label,initial,256,v->send(command+v.replace('\n',' ').replace('\r',' '))));}
     private void choices(List<Action> a,String label,boolean enabled,String command,List<String> values){add(a,label,enabled,()->choose(label,values,v->send(command+q(v))));}
     private List<String> names(String tab){return view.rows(tab).stream().map(Row::ref).toList();}
-    private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(new PolicyPanel(parent,scope,row.title())));}
+    private void policy(List<Action> a,String scope){add(a,"Permissions",view.can("permission.view"),()->minecraft.setScreen(page.equals("Claims")||page.equals("Groups")?new RoleJournal(this,row,page):new PolicyPanel(parent,scope,row.title())));}
     private void destructive(List<Action> a,String label,boolean enabled,String command){add(a,label,enabled,()->send(command));}
     private List<Action> actions(){
         var a=new ArrayList<Action>();String target=q(row.ref());boolean owner=view.isOwner();

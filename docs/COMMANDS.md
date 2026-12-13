@@ -202,3 +202,7 @@ Locations are coordinates, not teleport targets. Audit categories: `faction`, `m
 ```
 
 Admin scopes: `faction <faction>`, `group <faction> <group>`, `claim <claim>`. `bypass` and `debug` require an in-game player. `profile` is a small indexed lookup benchmark, not an MSPT profiler. `repair` reconstructs an existing recorded anchor only in air at its saved position, in a loaded chunk. `transfer` clears claim group/name/permission overrides so the new faction's defaults apply. Confirmations expire after 30 seconds and are invalidated by intervening faction mutations or moving to another chunk/dimension. Metadata restoration only works with identical anchor positions, and creates a pre-restore backup. Use full world backups for disaster recovery.
+
+## Regional permissions
+
+`/f group priority <group> <0-100>` and `/f claim priority <claim> <0-100>` set regional priorities (owner only). Use `/f perm set group <group> everyone <node> <allow|deny|unset>` or `/f perm set claim <claim> everyone <node> <allow|deny|unset>`. Roles are edited at faction scope. Legacy subject-specific regional rules can still be inspected or removed, but new targeted regional writes are rejected.

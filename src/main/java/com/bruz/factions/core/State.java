@@ -44,8 +44,8 @@ public final class State {
         public Set<String> roles(String p){return members.getOrDefault(p,Set.of());}
         public int builtinPriority(String subject){return builtinPriorities.getOrDefault(subject,subject.equals("everyone")?0:10);}
     }
-    public static class Group extends Rules { public String id=State.id(), name,color="white"; public String mapVisibility="inherit"; }
-    public static class Claim extends Rules { public String faction,dimension,name="",group; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} public String defaultName(){return dimension+"/"+(x>>4)+","+(z>>4);} public String displayName(){return name==null||name.isBlank()?defaultName():name;} }
+    public static class Group extends Rules { public String id=State.id(), name,color="white"; public String mapVisibility="inherit"; public int priority=50; }
+    public static class Claim extends Rules { public String faction,dimension,name="",group; public int priority=60; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} public String defaultName(){return dimension+"/"+(x>>4)+","+(z>>4);} public String displayName(){return name==null||name.isBlank()?defaultName():name;} }
     public static class Location { public String id=State.id(),name,dimension,description=""; public int x,y,z; }
     public record Audit(long time,String faction,String actor,String category,String message){}
     public record Decision(boolean allowed,String source,List<String> trace){}
@@ -112,6 +112,25 @@ public final class State {
     public static boolean adminPattern(String n){return ADMIN.stream().anyMatch(x->matches(n,x));}
     public static boolean internal(String s){return s.equals("members")||s.startsWith("rank:");}
     public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(s.startsWith("player:"))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return f.builtinPriority(s);}
+    public static int permissionPriority(Faction f,Rules scope,String subject,Rule rule){
+        // New territorial permissions use one priority for the entire region.
+        if(subject.equals("everyone")){
+            if(scope instanceof Claim c)return c.priority;
+            if(scope instanceof Group g)return g.priority;
+        }
+        // Legacy targeted regional rules retain their subject and old precedence.
+        if(scope==f&&(subject.startsWith("rank:")||Set.of("everyone","members","outsiders").contains(subject)))return defaultPriority(f,subject);
+        return rule==null||rule.priority==null?defaultPriority(f,subject):rule.priority;
+    }
+    public static void setRegionPriority(Rules scope,int priority){
+        require(priority>=0&&priority<=100,"Priority must be 0–100.");
+        if(scope instanceof Claim c)c.priority=priority;
+        else if(scope instanceof Group g)g.priority=priority;
+        else throw fail("Choose a group or chunk.");
+    }
+    public static void validateSubjectWrite(Faction f,Rules scope,String subject,String value){
+        require(scope==f||subject.equals("everyone")||value.equals("unset"),"Regional permissions apply to everyone. Edit roles at faction scope.");
+    }
     public static boolean universalPattern(String node){return UNIVERSAL.stream().anyMatch(n->matches(node,n));}
     public static boolean universalDefault(String node){
         return node.equals("environment.tnt")||node.equals("blast.resistance");
@@ -173,7 +192,7 @@ public final class State {
         if(admin&&member&&n.equals("location.view"))best=new Candidate("Built-in member access",10,0,0,true);
         if(explain&&best!=null)trace.add(best.source+" priority="+best.priority+" allow");
         Rules[] scopes=admin?new Rules[]{f}:new Rules[]{f,g,c};
-        for(int i=0;i<scopes.length;i++){Rules scope=scopes[i];if(scope==null)continue;for(String subject:subjects){Rule rule=scope.rules.get(subject);if(rule==null)continue;int priority=rule.priority==null?defaultPriority(f,subject):rule.priority;String exact=rule.nodes.get(n);String v=exact;if(v==null)continue;Candidate a=new Candidate((i==0?"faction":i==1?"group":"claim")+"/"+subject,priority,i,exact==null?0:1,v.equals("allow"));if(explain)trace.add(a.source+" priority="+priority+" "+v+(exact==null?" (wildcard)":""));if(best==null||compare(a,best)>0)best=a;}}
+        for(int i=0;i<scopes.length;i++){Rules scope=scopes[i];if(scope==null)continue;for(String subject:subjects){Rule rule=scope.rules.get(subject);if(rule==null)continue;int priority=permissionPriority(f,scope,subject,rule);String exact=rule.nodes.get(n);String v=exact;if(v==null)continue;Candidate a=new Candidate((i==0?"faction":i==1?"group":"claim")+"/"+subject,priority,i,exact==null?0:1,v.equals("allow"));if(explain)trace.add(a.source+" priority="+priority+" "+v+(exact==null?" (wildcard)":""));if(best==null||compare(a,best)>0)best=a;}}
         return new Decision(best!=null&&best.allowed,best==null?"Default deny":best.source,trace);
     }
     static int compare(Candidate a,Candidate b){int x=Integer.compare(a.priority,b.priority);if(x==0)x=Integer.compare(a.scope,b.scope);if(x==0)x=Integer.compare(a.specificity,b.specificity);if(x==0)x=Boolean.compare(!a.allowed,!b.allowed);return x;}

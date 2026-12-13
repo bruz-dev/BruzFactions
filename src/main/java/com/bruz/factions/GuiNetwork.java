@@ -85,7 +85,7 @@ public final class GuiNetwork {
             for(var node:rule.nodes.entrySet()){
                 if(!State.ALL.stream().anyMatch(n->State.matches(node.getKey(),n)))continue;
                 if(rows.size()>=256)break;
-                String priority=Integer.toString(rule.priority==null?State.defaultPriority(f,entry.getKey()):rule.priority);
+                String priority=Integer.toString(State.permissionPriority(f,scope,entry.getKey(),rule));
                 rows.add(row(subject+" "+node.getKey(),FactionCommands.subjectLabel(f,entry.getKey()),node.getKey()+" | "+node.getValue()+" | priority "+priority,
                     "subject",subject,"node",node.getKey(),"state",node.getValue(),"priority",priority));
             }
@@ -150,14 +150,14 @@ public final class GuiNetwork {
         for(var c:claims)if(c.group!=null)counts.merge(c.group,1L,Long::sum);
         for(var g:f.groups.values()){
             String scope="group "+quote(g.name);
-            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility));
+            groups.add(row(g.name,g.name,counts.getOrDefault(g.id,0L)+" chunks | "+g.mapVisibility,"color",g.color,"scope",scope,"visibility",g.mapVisibility,"priority",Integer.toString(g.priority)));
             if(view&&groups.size()<=LIMIT)scopes.add(row(scope,g.name,"Claim group"));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,null,g,g,scope,settings,pages,policies);
         }
         for(var c:claims){
             var g=c.group==null?null:f.groups.get(c.group);
             String scope="claim "+quote(c.ref());
-            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"anchor",c.x+" "+c.y+" "+c.z,"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
+            claimRows.add(row(c.ref(),c.displayName(),(g==null?"Ungrouped":g.name),"group",g==null?"":g.name,"scope",scope,"priority",Integer.toString(c.priority),"anchor",c.x+" "+c.y+" "+c.z,"dimension",c.dimension,"x",Integer.toString(c.x>>4),"z",Integer.toString(c.z>>4),"color",g==null?f.color:g.color));
             if(view&&claimRows.size()<=LIMIT)scopes.add(row(scope,c.displayName(),"Chunk | "+(g==null?"Ungrouped":g.name)));
             if(view&&requestedScope.equals(scope))putPolicy(st,f,c,g,c,scope,settings,pages,policies);
         }

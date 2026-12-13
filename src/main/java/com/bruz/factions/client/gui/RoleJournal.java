@@ -11,24 +11,32 @@ import java.util.*;
 
 /** Role-first permission browser. Qualifiers are bulk editing actions, not stored permissions. */
 final class RoleJournal extends FactionPanel {
-    private final FactionScreen parent;private Row role;
+    private final FactionPanel parent;private Row role;
+    private final String regionPage;private final List<String> bulkRefs;private boolean mechanics;
     private final String ref;private String query="";private final Set<String> expanded=new HashSet<>();private int offset,rows;
     private final List<Button> buttons=new ArrayList<>();private record Entry(String category,String node,boolean header){}
     private List<Entry> nodes=List.of();
-    RoleJournal(FactionScreen parent,Row role){super("Role / "+role.title(),parent.view);this.parent=parent;this.role=role;this.ref=role.ref();}
+    RoleJournal(FactionScreen parent,Row role){super("Role / "+role.title(),parent.view);this.parent=parent;this.role=role;this.ref=role.ref();this.regionPage="";this.bulkRefs=List.of();}
+    RoleJournal(FactionPanel parent,Row region,String page){super("Permissions / "+region.title(),parent.view);this.parent=parent;this.role=region;this.ref=region.ref();this.regionPage=page;this.bulkRefs=List.of();}
+    RoleJournal(FactionScreen parent,List<Row> claims){super("Territory permissions",parent.view);this.parent=parent;this.role=new Row("selection","Selected territory","",Map.of());this.ref="selection";this.regionPage="Claims";this.bulkRefs=claims.stream().map(Row::ref).toList();}
+    private boolean regional(){return !regionPage.isEmpty();}
+    private boolean multi(){return !bulkRefs.isEmpty();}
+    private String scopeKey(){return regional()?role.data().getOrDefault("scope",""):"faction";}
+    private String priorityValue(){if(!multi())return role.data().getOrDefault("priority","40");var values=view.rows("Claims").stream().filter(c->bulkRefs.contains(c.ref())).map(c->c.data().getOrDefault("priority","60")).distinct().toList();return values.size()==1?values.getFirst():"";}
+    @Override void refresh(){if(regional()&&!multi()){var c=minecraft.getConnection();if(c!=null)c.sendCommand("f ui policy "+scopeKey());}else super.refresh();}
     @Override boolean spread(){return true;}
-    boolean universal(){return ref.equals("universal");}
+    boolean universal(){return regional()?mechanics:ref.equals("universal");}
     boolean builtin(){return "true".equals(role.data().get("builtin"));}
     @Override void update(GuiView nextView){
         parent.view=nextView;
         if(!nextView.member()){minecraft.setScreen(parent);return;}
-        if(!universal()){
-            var found=nextView.rows("Roles").stream().filter(r->r.ref().equals(ref)).findFirst();
+        if(!multi()&&(regional()||!universal())){
+            var found=nextView.rows(regional()?regionPage:"Roles").stream().filter(r->r.ref().equals(ref)).findFirst();
             if(found.isEmpty()){minecraft.setScreen(parent);return;}role=found.get();
         }
         super.update(nextView);
     }
-    private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):view.personalNodes();}
+    private List<String> catalog(){return universal()?List.copyOf(State.UNIVERSAL):regional()?List.copyOf(State.TERRITORY):view.personalNodes();}
     private boolean admin(String node){return State.adminPattern(node);}
     @Override protected void init(){
         resetLayout();
@@ -39,7 +47,10 @@ final class RoleJournal extends FactionPanel {
         int y=journalHeight()-53;
         scrollList(x,73,w,rows*ROW,rows,()->nodes.size(),()->offset,v->{offset=v;refreshRows();});
         button(x2,y,w2,ROW_H,"Back",true,this::onClose);
-        if(!universal()){
+        if(regional()){
+            button(x2,65,w2,ROW_H,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",priorityValue(),3,p->{if(multi())bulk("priority",bulkRefs,p,"","","");else send("f "+(regionPage.equals("Groups")?"group":"claim")+" priority "+q(ref)+" "+q(p));}));
+            button(x2,65+ROW,w2,ROW_H,mechanics?"Player permissions":"Universal mechanics",view.can("permission.view"),()->{mechanics=!mechanics;offset=0;query="";expanded.clear();rebuildWidgets();});
+        }else if(!universal()){
             button(x2,65,w2,ROW_H,"Change priority",view.isOwner(),()->prompt("Priority (0-100)",role.data().getOrDefault("priority","40"),3,p->send("f role priority "+q(ref)+" "+q(p))));
             if(!builtin()){
                 button(x2,65+ROW,w2,ROW_H,"Automatic faction links",view.isOwner(),this::links);
@@ -76,19 +87,10 @@ final class RoleJournal extends FactionPanel {
         scope(e.node);
     }
     private void scope(String node){
-        if(!universal()&&admin(node)&&(ref.equals("everyone")||ref.equals("outsiders"))){feedback="Administrative permissions require internal member roles.";return;}
-        var regions=!universal()&&admin(node)?List.of("Apply everywhere"):List.of("Apply everywhere","Apply to group","Apply to individual territory");
-        choose("Regions",regions,type->{
-            if(type.equals("Apply everywhere"))minecraft.setScreen(new RolePermissionPanel(this,role,node,"faction","Everywhere"));
-            else{
-                boolean territory=type.equals("Apply to individual territory");
-                var entries=view.rows(territory?"Claims":"Groups");
-                choose(territory?"Territory":"Groups",entries.stream().map(r->r.title()+" | "+r.ref()).toList(),v->{
-                    Row target=entries.stream().filter(r->(r.title()+" | "+r.ref()).equals(v)).findFirst().orElseThrow();
-                    minecraft.setScreen(new RolePermissionPanel(this,role,node,(territory?"claim ":"group ")+q(target.ref()),target.title()));
-                });
-            }
-        });
+        if(!regional()&&!universal()&&admin(node)&&(ref.equals("everyone")||ref.equals("outsiders"))){feedback="Administrative permissions require internal member roles.";return;}
+        String subject=universal()?"universal":regional()?"everyone":role.data().get("subject");
+        if(multi())minecraft.setScreen(new RolePermissionPanel(this,node,subject,bulkRefs));
+        else minecraft.setScreen(new RolePermissionPanel(this,node,scopeKey(),subject));
     }
     private void links(){
         choose("Automatic faction assignment",List.of("Link faction","Unlink faction"),action->{
@@ -108,8 +110,8 @@ final class RoleJournal extends FactionPanel {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);int x=bookMiddle()+10,w=journalWidth()-x-20;
-        text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,role.subtitle(),x,49,w,MUTED);
-        if(!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
+        text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,regional()?"Priority: "+(priorityValue().isBlank()?"Mixed":priorityValue()):role.subtitle(),x,49,w,MUTED);
+        if(!regional()&&!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
         
         if(nodes.isEmpty())text(g,"No visible permissions",20,77,(journalWidth()-50)/2,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);

@@ -4,14 +4,14 @@ The standalone native screen is separate from JourneyMap, which remains display-
 
 ## Design direction
 
-Compact dark charcoal journal with brass details, custom pixel-serif bookmarks, framed list cards, underlined actions and high-contrast input fields, contextual detail screens, searchable lists with mouse wheel and draggable scrollbars. No warfare, diplomacy, vehicles or economy. Standard Minecraft widgets retain keyboard navigation and narration. 
+Compact worn brown journal with brass details, fitted pixel-serif bookmarks, framed list cards, underlined actions and high-contrast input fields, contextual detail screens, searchable lists with mouse wheel and draggable scrollbars. No warfare, diplomacy, vehicles or economy. Standard Minecraft widgets retain keyboard navigation and narration. 
 
 - Overview: faction name, role, member count, claim limit, description, links to directory and invitations, plus announcement history and posting (no faction chat in the journal).
 - Members: invite, view roles, assign/remove ranks, kick, ban and transfer ownership.
 - Ranks: create, rename, duplicate, priority, default and delete.
 - Claims: show names/coordinates/group; rename/reset, assign/remove group, scoped permissions, unclaim. New claims still require physically placed claim blocks.
 - Groups: create, rename, color, assign claims, privacy, scoped permissions, delete.
-- Permissions: expandable category headers, region selection (everywhere, group, individual territory), and a compact modal with vertical Allow/Deny/Unset controls. Universal tab displays exact nodes with effective state and winning scope, plus explicit value in tooltip. Personal tab displays explicit rules and supports creating/editing/removing rules and changing subject priority. New-rule workflow chooses subject then node then state. All permission writes remain owner-only in the current backend.
+- Permissions: expandable category headers and a compact Allow/Deny/Unset dropdown. Role rules are faction-wide; group and chunk permissions use the same browser and apply to everyone at the region's priority. Universal tab displays exact nodes with effective state and winning scope, plus explicit value in tooltip. Personal tab displays explicit rules and supports creating/editing/removing rules and changing subject priority. New-rule workflow chooses subject then node then state. All permission writes remain owner-only in the current backend.
 - Locations: commands remain available; the Shared Locations journal shortcut was removed.
 - Settings: faction name, description, tag, color, recruitment, directory privacy, map privacy, MOTD, leave/disband.
 - Directory: public factions and incoming invitations, create/join/decline.
@@ -34,3 +34,7 @@ The first version uses explicit refresh plus refresh following UI actions. No ba
 The NeoForge 1.21.1 GUI and networking APIs were inspected, but the new Minecraft-dependent source has not been dependency-compiled or tested in a game. Do not treat this as a production-ready build.
 
 - Verify the territory cursor reports horizontal world/block X/Z and chunk X/Z, including negative coordinates, and that the local player marker appears only in the matching dimension.
+
+## Regional permission priorities
+
+Roles use their role priority. New group-wide permissions default to 50, chunks to 60; both are adjustable from 0–100. Higher priority wins; at equal priority, chunk beats group beats faction, with deny winning within the same scope. Owner bypass and faction-only administration remain unchanged. Actorless universal mechanics retain nearest-scope inheritance. Legacy targeted regional rules remain subject-specific and retain their previous priority; they are not automatically broadened to everyone. Existing faction-role per-rule priority overrides are superseded by role priority. Back up and audit old permissions before upgrading. Multi-chunk edits do not claim a known current setting.

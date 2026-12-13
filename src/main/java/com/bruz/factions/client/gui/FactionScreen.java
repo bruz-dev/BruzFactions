@@ -29,7 +29,7 @@ final class FactionScreen extends FactionPanel {
     private List<Row> online(){return view.rows("Members").stream().filter(m->"true".equals(m.data().get("online"))).toList();}
     private int overviewBottom(){return journalHeight()-53;}
     private int announceRows(){return Math.max(1,(overviewBottom()-51)/DOUBLE_ROW);}
-    private int onlineStart(){return journalHeight()>=220?92:80;}
+    private int onlineStart(){return journalHeight()>=220?104:92;}
     private int onlineRows(){return Math.max(1,(overviewBottom()-ROW-onlineStart()-2)/ROW);}
     private record TreeLine(Row row,String group,boolean header){}
     FactionScreen(GuiView view){super("Faction journal",view);if(!view.member())page="Directory";}
@@ -48,8 +48,8 @@ final class FactionScreen extends FactionPanel {
         items.clear();right=bookRight();half=bookMiddle();x1=bookLeft()+15;x2=half+10;leftW=half-x1-8;rightW=right-x2-13;
         var tabs=view.member()?TABS:List.of("Directory");
         int step=Math.min(25,Math.max(12,(journalHeight()-83)/tabs.size()));
-        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(2,35+i*step,bookLeft()+2,step-2,tab,page.equals(tab),()->navigate(tab));}
-        bookmark(2,journalHeight()-49,bookLeft()+2,18,"Refresh",false,this::refresh);
+        for(int i=0;i<tabs.size();i++){String tab=tabs.get(i);bookmark(2,35+i*step,bookLeft()-4,step-2,tab,page.equals(tab),()->navigate(tab));}
+        bookmark(2,journalHeight()-49,bookLeft()-4,18,"Refresh",false,this::refresh);
         switch(page){
             case "Overview"->overview();
             case "Territory"->territory();
@@ -141,12 +141,10 @@ final class FactionScreen extends FactionPanel {
         button(x2+bw+4,y+ROW,bw,ROW_H,"Unclaim",!selected.isEmpty()&&view.can("claim.remove"),()->bulk("unclaim",selected,"","","",""));
     }
     private void bulkPermission(){
-        List<String> roles=new ArrayList<>();roles.add("universal");roles.addAll(view.rows("Roles").stream().map(Row::ref).toList());
-        choose("Role or universal",roles,role->{
-            var nodes=new TreeSet<String>(role.equals("universal")?com.bruz.factions.core.State.UNIVERSAL:com.bruz.factions.core.State.TERRITORY);
-            for(String n:new ArrayList<>(nodes))nodes.add(n.substring(0,n.indexOf('.'))+".*");
-            choose("Permission",List.copyOf(nodes),node->choose(node,List.of("allow","deny","unset"),value->bulk("permission",selected,"",role,node,value)));
-        });
+        List<Row> targets=claims().stream().filter(c->selected.contains(c.ref())).toList();
+        if(targets.isEmpty())return;
+        if(targets.size()==1)minecraft.setScreen(new RoleJournal(this,targets.getFirst(),"Claims"));
+        else minecraft.setScreen(new RoleJournal(this,targets));
     }
     private List<Row> groupClaims(String group){return claims().stream().filter(r->r.data().getOrDefault("group","").equals(group)).toList();}
     private void buildTree(){
@@ -209,10 +207,10 @@ final class FactionScreen extends FactionPanel {
     private double worldZ(double z){return 16.0*(cz+(z-mapPixelZ(cz))/cell);}
     private void drawTerritory(GuiGraphics g,int mx,int my){
         text(g,dimension,x1,39,leftW,MUTED);text(g,view.claimCount()+" chunks / "+view.claimLimit(),x2,39,rightW,TEXT);
-        mapFill(g,mapX,mapY,mapX+mapW,mapY+mapH,0xFF14191E);
+        mapFill(g,mapX,mapY,mapX+mapW,mapY+mapH,0xFF251E18);
         
-        for(int x=Math.floorMod(mapPixelX(0)-mapX,cell)+mapX;x<mapX+mapW;x+=cell)mapFill(g,x,mapY,x+1,mapY+mapH,0xFF343C45);
-        for(int z=Math.floorMod(mapPixelZ(0)-mapY,cell)+mapY;z<mapY+mapH;z+=cell)mapFill(g,mapX,z,mapX+mapW,z+1,0xFF343C45);
+        for(int x=Math.floorMod(mapPixelX(0)-mapX,cell)+mapX;x<mapX+mapW;x+=cell)mapFill(g,x,mapY,x+1,mapY+mapH,0xFF47392B);
+        for(int z=Math.floorMod(mapPixelZ(0)-mapY,cell)+mapY;z<mapY+mapH;z+=cell)mapFill(g,mapX,z,mapX+mapW,z+1,0xFF47392B);
         for(Row r:dimensionClaims()){
             int x=mapPixelX(coord(r,"x")),z=mapPixelZ(coord(r,"z"));if(x>=mapX+mapW||z>=mapY+mapH||x+cell<=mapX||z+cell<=mapY)continue;
             mapFill(g,x,z,x+cell,z+cell,color(r));if(cell>3){mapFill(g,x,z,x+cell,z+1,0x552D1D13);mapFill(g,x,z,x+1,z+cell,0x552D1D13);}
@@ -248,9 +246,10 @@ final class FactionScreen extends FactionPanel {
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);if(!page.equals("Territory")&&!page.equals("Overview"))text(g,page,x1,39,leftW,TEXT);
         if(page.equals("Overview")){
-            fancy(g,font,view.faction(),x1,38,leftW,1.65f,GOLD);
-            text(g,view.settings().getOrDefault("online","0")+"/"+view.memberCount()+" online | "+view.claimCount()+"/"+view.claimLimit()+" claims",x1,55,leftW,TEXT);
-            int descriptionY=67;int descriptionLines=journalHeight()>=220?2:1;
+            text(g,view.faction(),x1,39,leftW,TEXT);
+            text(g,view.settings().getOrDefault("online","0")+"/"+view.memberCount()+" online",x1,51,leftW,TEXT);
+            text(g,view.claimCount()+"/"+view.claimLimit()+" claims",x1,62,leftW,TEXT);
+            int descriptionY=74;int descriptionLines=journalHeight()>=220?2:1;
             String description=view.description();
             if(descriptionLines==2&&font.width(description)>leftW){String first=font.plainSubstrByWidth(description,leftW);int space=first.lastIndexOf(' ');if(space>0)first=first.substring(0,space);text(g,first,x1,descriptionY,leftW,MUTED);text(g,description.substring(first.length()).stripLeading(),x1,descriptionY+11,leftW,MUTED);}
             else text(g,description,x1,descriptionY,leftW,MUTED);

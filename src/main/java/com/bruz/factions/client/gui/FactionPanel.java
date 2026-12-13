@@ -19,7 +19,7 @@ import java.util.List;
 abstract class FactionPanel extends Screen {
     protected GuiView view;
     protected String feedback="";
-    protected static final int BG=0xFF17191D,PANEL=0xFF22252B,LINE=0xFF74664E,TEXT=0xFFE8E0D2,MUTED=0xFFB5AC9D,GOLD=0xFFD6B57C,LIST_BG=0xFF15171B,CARD=0xFF282C33,CARD_EDGE=0xFF45434A;
+    protected static final int BG=0xFF231A15,PANEL=0xFF332820,LINE=0xFF806546,TEXT=0xFFF0DFC1,MUTED=0xFFC0AA8B,GOLD=0xFFE0B978,LIST_BG=0xFF211913,CARD=0xFF403127,CARD_EDGE=0xFF614B38;
     static final int ROW=24, ROW_H=20, DOUBLE_ROW=32, BAR=8;
     private record FieldBounds(EditBox field,int x,int y,int w,int h){}
     private final List<FieldBounds> fields=new ArrayList<>();
@@ -44,7 +44,7 @@ abstract class FactionPanel extends Screen {
         g.fill(x,y+1,x+1,y+h-1,color);g.fill(x+w-1,y+1,x+w,y+h-1,color);
     }
     static void listCard(GuiGraphics g,int x,int y,int w,int h,boolean selected,boolean category){
-        g.fill(x,y,x+w,y+h,selected?0xFF51452F:category?0xFF343139:CARD);
+        g.fill(x,y,x+w,y+h,selected?0xFF6B5033:category?0xFF4C3829:CARD);
         border(g,x,y,w,h,selected?GOLD:category?LINE:CARD_EDGE);
         if(category)g.fill(x+1,y+1,x+3,y+h-1,GOLD);
     }
@@ -52,7 +52,7 @@ abstract class FactionPanel extends Screen {
         for(var s:scrolls){
             g.fill(s.x-2,s.y-2,s.x+s.w+1,s.y+s.h+1,LIST_BG);
             border(g,s.x-2,s.y-2,s.w+3,s.h+3,LINE);
-            border(g,s.x-1,s.y-1,s.w+1,s.h+1,0xFF32343A);
+            border(g,s.x-1,s.y-1,s.w+1,s.h+1,0xFF4F3C2C);
             g.fill(s.x-2,s.y-2,s.x+3,s.y-1,GOLD);g.fill(s.x+s.w-4,s.y+s.h,s.x+s.w+1,s.y+s.h+1,GOLD);
         }
     }
@@ -67,13 +67,13 @@ abstract class FactionPanel extends Screen {
     private void drawControls(GuiGraphics g){
         for(var f:fields){
             g.fill(f.x,f.y,f.x+f.w,f.y+f.h,LINE);
-            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+f.h-1,f.field.isFocused()?0xFF151B22:0xFF101317);
-            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+2,0xFF0C0E11);
+            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+f.h-1,f.field.isFocused()?0xFF31241B:0xFF211811);
+            g.fill(f.x+1,f.y+1,f.x+f.w-1,f.y+2,0xFF160F0B);
             if(f.field.isFocused())g.fill(f.x,f.y+f.h-1,f.x+f.w,f.y+f.h,GOLD);
         }
         for(var s:scrolls){
             int x=s.barX(),y=s.y,h=s.h;
-            g.fill(x+2,y,x+6,y+h,0xFF30343C);
+            g.fill(x+2,y,x+6,y+h,0xFF4B3829);
             if(s.max()>0){
                 int top=s.top();
                 g.fill(x+1,top,x+7,top+s.thumb(),0xFF88734F);
@@ -156,20 +156,22 @@ abstract class FactionPanel extends Screen {
         g.pose().pushPose();g.pose().translate(originX(),originY(),0);
         int l=bookLeft(),r=bookRight(),b=journalHeight()-7,m=bookMiddle();
         g.fill(l+3,9,r+3,b+3,0xAA07080A);
-        g.fill(l,5,r,b,0xFF101215);
+        g.fill(l,5,r,b,0xFF20150F);
         g.fill(l+1,6,r-1,b-1,0xFF795032);
-        g.fill(l+3,8,r-3,b-3,0xFF574936);
-        g.fill(l+5,10,r-5,b-5,0xFF88714F);
-        g.fill(l+7,11,r-7,b-7,0xFF33343B);
+        g.fill(l+3,8,r-3,b-3,0xFF715333);
+        g.fill(l+5,10,r-5,b-5,0xFFA17A4C);
+        g.fill(l+7,11,r-7,b-7,0xFF59412D);
         g.fill(l+9,13,r-9,b-9,PANEL);
         g.fill(l+10,14,r-10,b-10,PANEL);
-        g.fill(l+12,15,r-12,16,0xFF3B3C43);
-        g.fill(l+10,b-11,r-10,b-10,0xFF181B20);
+        g.fill(l+12,15,r-12,16,0xFF594332);
+        g.fill(l+10,b-11,r-10,b-10,0xFF251B14);
+        // Subtle, deterministic worn leather and paper flecks, away from the text area.
+        for(int i=0;i<32;i++){int px=l+6+Math.floorMod(i*53+17,Math.max(1,r-l-12));int py=i%2==0?9:b-9;g.fill(px,py,px+1+(i%3),py+1,i%3==0?0xFF916A42:0xFF4F3522);}
         if(spread()){
-            g.fill(m-4,13,m+4,b-9,0xFF292B31);
-            g.fill(m-2,13,m+2,b-9,0xFF181B20);
-            g.fill(m-1,13,m,b-9,0xFF0E1013);
-            g.fill(m+2,13,m+3,b-9,0xFF42434A);
+            g.fill(m-4,13,m+4,b-9,0xFF30231B);
+            g.fill(m-2,13,m+2,b-9,0xFF251B14);
+            g.fill(m-1,13,m,b-9,0xFF1D130E);
+            g.fill(m+2,13,m+3,b-9,0xFF654B35);
         }
         for(int i=0;i<4;i++){
             int x=i%2==0?l+3:r-11,y=i<2?8:b-11;
@@ -217,11 +219,11 @@ abstract class FactionPanel extends Screen {
             String[] lines=getMessage().getString().split("\\n",2);
             String label=fit(font,lines[0],Math.max(0,w-10));
             boolean danger=lines[0].matches("(?i)^(delete|disband|unclaim|kick|ban|leave|transfer|revoke).*");
-            int ink=active?(danger?0xFFF09891:GOLD):0xFF85828A;
-            if(lines[0].contains(" | ALLOW")||lines[0].equalsIgnoreCase("allow"))ink=active?0xFF9DD2A0:0xFF85828A;
-            else if(lines[0].contains(" | DENY")||lines[0].equalsIgnoreCase("deny"))ink=active?0xFFF09891:0xFF85828A;
+            int ink=active?(danger?0xFFF09891:GOLD):0xFF9C846B;
+            if(lines[0].contains(" | ALLOW")||lines[0].equalsIgnoreCase("allow"))ink=active?0xFF9DD2A0:0xFF9C846B;
+            else if(lines[0].contains(" | DENY")||lines[0].equalsIgnoreCase("deny"))ink=active?0xFFF09891:0xFF9C846B;
             if(card){listCard(g,x,y,w,h,selected||hover,category);if(!danger&&!lines[0].contains(" | ALLOW")&&!lines[0].contains(" | DENY")&&!lines[0].equalsIgnoreCase("allow")&&!lines[0].equalsIgnoreCase("deny"))ink=active?(category?GOLD:TEXT):MUTED;}
-            else if(hover){g.fill(x,y,x+w,y+h,0x334F515D);g.fill(x,y+3,x+2,y+h-3,GOLD);}
+            else if(hover){g.fill(x,y,x+w,y+h,0x336D4D31);g.fill(x,y+3,x+2,y+h-3,GOLD);}
             if(isFocused())g.fill(x,y+h-1,x+w,y+h,0xFFAD793F);
             int ty=lines.length>1&&h>=24?y+5:y+(h-8)/2,tx=center?x+(w-font.width(label))/2:x+5;
             g.drawString(font,label,tx,ty,ink,false);
@@ -244,13 +246,15 @@ abstract class FactionPanel extends Screen {
             int xx=getX(),yy=getY();boolean hover=isHoveredOrFocused();
             int w=getWidth(),h=getHeight();
             g.fill(xx+2,yy+2,xx+w,yy+h+1,0x66302118);
-            g.fill(xx,yy,xx+w,yy+h,0xFF101215);
-            g.fill(xx+1,yy+1,xx+w-1,yy+h-1,selected?0xFF464032:hover?0xFF373942:0xFF24272E);
+            g.fill(xx,yy,xx+w,yy+h,0xFF20150F);
+            g.fill(xx+1,yy+1,xx+w-1,yy+h-1,selected?0xFF62472D:hover?0xFF503A29:0xFF35261D);
             g.fill(xx+2,yy+2,xx+w-2,yy+3,selected?GOLD:LINE);
-            g.fill(xx+2,yy+h-3,xx+w-2,yy+h-2,0xFF15171B);
+            g.fill(xx+2,yy+h-3,xx+w-2,yy+h-2,0xFF211913);
             if(selected||hover)g.fill(xx+2,yy+3,xx+4,yy+h-3,GOLD);
             var font=net.minecraft.client.Minecraft.getInstance().font;
-            fancy(g,font,getMessage().getString(),xx+6,yy+(h-9)/2,w-12,1.1f,selected?GOLD:TEXT);
+            g.enableScissor(xx+2,yy+2,xx+w-2,yy+h-2);
+            fancy(g,font,getMessage().getString(),xx+5,yy+(h-9)/2,w-10,0.95f,selected?GOLD:TEXT);
+            g.disableScissor();
 
         }
     }
