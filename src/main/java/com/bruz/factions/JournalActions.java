@@ -32,6 +32,7 @@ public final class JournalActions {
             }
             String capability=switch(r.action()){case "group"->"group.modify";case "unclaim"->"claim.remove";case "permission","priority"->"permission.modify";default->throw State.fail("Unknown journal action.");};
             require(Set.of("permission","priority").contains(r.action())?f.owner.equals(id):st.decision(f,null,id,capability,false).allowed(),"Missing permission: "+capability);
+            int affected=claims.size();
             switch(r.action()){
                 case "group"->{String group=r.value().isEmpty()?null:f.group(r.value()).id;claims.forEach(c->c.group=group);}
                 case "permission"->{
@@ -49,11 +50,12 @@ public final class JournalActions {
                     var source=player.createCommandSourceStack();
                     var anchors=new ArrayList<State.Claim>();for(var c:claims)if(anchors.stream().noneMatch(c::sameAnchor))anchors.add(c);
                     for(var c:anchors){var level=FactionCommands.level(source,c);var pos=FactionCommands.anchor(c);require(level.hasChunkAt(pos)&&BruzFactions.matchesAnchor(level.getBlockState(pos),c),"All anchors must be loaded and valid; no chunks were force-loaded.");}
+                    affected=anchors.stream().mapToInt(c->st.footprint(c).size()).sum();
                     for(var c:anchors)FactionCommands.removeClaim(source,c,false);
                 }
             }
-            BruzFactions.changed(f.id,id,"claims","Journal "+r.action()+" on "+claims.size()+" chunks");
-            BruzFactions.tell(player,"Updated "+claims.size()+" chunks.");
+            BruzFactions.changed(f.id,id,"claims","Journal "+r.action()+" on "+affected+" chunks");
+            BruzFactions.tell(player,"Updated "+affected+" chunks.");
         }catch(Exception e){BruzFactions.tell(player,e.getMessage()==null?"Journal action failed.":e.getMessage());}
         GuiNetwork.send(player,false);
     }

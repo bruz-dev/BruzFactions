@@ -20,3 +20,5 @@ The environment had Java 21 but no Gradle or cached Minecraft/NeoForge dependenc
 7. Add the exact Create 6.0.10, Sable 2.0.6, Aeronautics 1.3.3, Create Big Cannons 5.11.7, CC:Tweaked 1.119.0 and TACZ 1.2.0-hotfix2 installations. Test every relevant assembly, drilling, contraption, projectile and remote transfer path. **Add explicit compatibility hooks for any bypass before public deployment.**
 8. Load test with spark: ordinary TPS/MSPT, claims at scale, physics vehicles, busy factories, menus, command spam, concurrent explosions, periodic disk writes. Compare a baseline without BruzFactions. Verify there are no extra chunk tickets and no material tick regression.
 9. Only after all checks pass should this become a candidate for a public competitive factions SMP.
+
+- Large Claim Block: verify 25 chunks at positive and negative coordinates, world-border rejection, overlap rejection with no partial claims, claim-limit rejection, save/restart, admin repair/transfer and single-drop removal from both center and peripheral chunk commands. Bulk removal must deduplicate shared anchors. Verify recipe, texture and Create immovability.

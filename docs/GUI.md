@@ -11,13 +11,13 @@ Compact worn brown journal with brass details, fitted pixel-serif bookmarks, fra
 - Ranks: create, rename, duplicate, priority, default and delete.
 - Claims: show names/coordinates/group; rename/reset, assign/remove group, scoped permissions, unclaim. New claims still require physically placed claim blocks.
 - Groups: create, rename, color, assign claims, privacy, scoped permissions, delete.
-- Permissions: expandable category headers and a compact Allow/Deny/Unset dropdown. Role rules are faction-wide; group and chunk permissions use the same browser and apply to everyone at the region's priority. Universal tab displays exact nodes with effective state and winning scope, plus explicit value in tooltip. Personal tab displays explicit rules and supports creating/editing/removing rules and changing subject priority. New-rule workflow chooses subject then node then state. All permission writes remain owner-only in the current backend.
+- Permissions: expandable category headers and a compact Allow/Deny/Unset dropdown. Role rules are faction-wide; group and chunk permissions use the same browser and apply to everyone at the region's priority. The Settings menu opens the same permission browser for faction-wide Universal mechanics; the legacy Personal tab is no longer exposed. Roles and territorial permissions show each node’s explicit state on the right. Advanced subject-specific rules remain available through commands. All permission writes remain owner-only in the current backend.
 - Locations: commands remain available; the Shared Locations journal shortcut was removed.
 - Settings: faction name, description, tag, color, recruitment, directory privacy, map privacy, MOTD, leave/disband.
 - Directory: public factions and incoming invitations, create/join/decline.
 - Activity and outgoing invitations: permission-gated lists.
 
-The first version uses explicit refresh plus refresh following UI actions. No background polling. List snapshots are limited to 128 entries per category (selected-scope personal rule list capped at 256); actual claim/member counts remain accurate. Larger factions can use existing commands for omitted entries. Permission data is loaded for the selected scope only. No foreign private claim coordinates are sent. Private invited faction descriptions are omitted. No changes are trusted based on client-side button state. UI actions execute existing Brigadier commands as the actual player. Server responses appear in the footer when delivered as faction system messages and remain in chat. Journal actions execute directly; CLI/admin confirmations are retained. Individual chunk visibility overrides have been removed; chunks inherit group or faction visibility.
+The first version uses explicit refresh plus refresh following UI actions. No background polling. List snapshots are limited to 128 entries per category (selected-scope personal rule list capped at 256); actual claim/member counts remain accurate. Larger factions can use existing commands for omitted entries. Compact role and territory permission-state snapshots are sent only to players with permission.view; detailed policies are loaded for the selected scope. No foreign private claim coordinates are sent. Private invited faction descriptions are omitted. No changes are trusted based on client-side button state. UI actions execute existing Brigadier commands as the actual player. Server responses appear in the footer when delivered as faction system messages and remain in chat. Journal actions execute directly; CLI/admin confirmations are retained. Individual chunk visibility overrides have been removed; chunks inherit group or faction visibility.
 
 ## Acceptance checklist
 
@@ -26,7 +26,7 @@ The first version uses explicit refresh plus refresh following UI actions. No ba
 - At GUI scales 1–4, test search, wheel scrolling, scrollbar dragging, keyboard navigation, dialogs and resizing.
 - Invite and assign ranks; verify non-owners cannot edit ranks or permissions.
 - Rename claim and assign group; JourneyMap updates but gains no interaction.
-- Edit universal rule and verify inherited effective state; personal node and subject selection; edit existing wildcard and priority.
+- Edit universal rule and verify inherited effective state; role and territory node state; edit existing wildcard and priority.
 - Check private claims are never present in outsiders' view packets.
 - Test command failures, stale state, server confirmation, logout, reconnect and payload size limits.
 - Confirm all prior environmental, turtle, and raid integration tests independently.
@@ -38,3 +38,5 @@ The NeoForge 1.21.1 GUI and networking APIs were inspected, but the new Minecraf
 ## Regional permission priorities
 
 Roles use their role priority. New group-wide permissions default to 50, chunks to 60; both are adjustable from 0–100. Higher priority wins; at equal priority, chunk beats group beats faction, with deny winning within the same scope. Owner bypass and faction-only administration remain unchanged. Actorless universal mechanics retain nearest-scope inheritance. Legacy targeted regional rules remain subject-specific and retain their previous priority; they are not automatically broadened to everyone. Existing faction-role per-rule priority overrides are superseded by role priority. Back up and audit old permissions before upgrading. Multi-chunk edits show a common explicit setting when all selected chunks agree, or Mixed when they differ.
+
+Large Claim Blocks occupy a 5×5 area. Each chunk is independently configurable, but unclaiming any part releases the shared physical anchor and all 25 chunks. The detail and selection menus indicate area removal.

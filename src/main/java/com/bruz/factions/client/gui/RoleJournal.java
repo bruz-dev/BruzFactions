@@ -98,7 +98,7 @@ final class RoleJournal extends FactionPanel {
                 categoryButton(b,e.header);
                 permissionState(b,e.header?"":currentState(e.node));
                 String label=e.header?(open?"v  ":">  ")+e.category.toUpperCase(Locale.ROOT):"  "+(e.node.endsWith(".*")?"All "+e.category:e.node);
-                b.setMessage(Component.literal(label));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(e.header?e.category:e.node)));
+                b.setMessage(Component.literal(label));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(e.header?e.category:e.node+" = "+currentState(e.node))));
             }
         }
     }

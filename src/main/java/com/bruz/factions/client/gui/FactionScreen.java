@@ -138,7 +138,7 @@ final class FactionScreen extends FactionPanel {
             choose("Assign selected chunks",groups,g->bulk("group",selected,g.equals("No group")?"":g,"","",""));
         });
         button(x2,y+ROW,bw,ROW_H,"Permissions",!selected.isEmpty()&&view.isOwner(),this::bulkPermission);
-        button(x2+bw+4,y+ROW,bw,ROW_H,"Unclaim",!selected.isEmpty()&&view.can("claim.remove"),()->bulk("unclaim",selected,"","","",""));
+        button(x2+bw+4,y+ROW,bw,ROW_H,claims().stream().anyMatch(c->selected.contains(c.ref())&&"2".equals(c.data().get("radius")))?"Unclaim area":"Unclaim",!selected.isEmpty()&&view.can("claim.remove"),()->bulk("unclaim",selected,"","","",""));
     }
     private void bulkPermission(){
         List<Row> targets=claims().stream().filter(c->selected.contains(c.ref())).toList();

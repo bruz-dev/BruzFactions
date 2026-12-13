@@ -6,13 +6,13 @@ This is a development alpha, not an exploit-proof mod. All Minecraft/NeoForge ho
 
 | Mechanic | Implementation |
 |---|---|
-| Physical claims | Server-side placement event, faction eligibility, 1 claim/chunk, full dimension-aware ownership, exact anchor position |
+| Physical claims | Server-side placement event, faction eligibility, 1 claim/chunk, single or 25-chunk atomic footprint, dimension-aware ownership, exact shared anchor position |
 | Claim removal | Anchor state replacement callback, deferred validation after world update; `/f unclaim` removes loaded anchor explicitly |
 | Player block place/break | NeoForge place/break events including multi-placement validation; explicit claim.create/remove authority |
 | Generic destruction | Level.destroyBlock mixin; actorless and fake-player destruction controlled by universal automation.break; claim anchors protected from automation |
 | Right click | Door, trapdoor, gate, button, lever, bed, inventory, ComputerCraft namespace, machine and generic block interaction classification |
 | Wrenches/buckets/TNT ignition | Additional contextual item checks (registry path and vanilla item classes) |
-| Entity access | Direct entity interaction and non-player melee damage events; PvP not controlled |
+| Entity access | Player entity interaction, direct attacks and item pickup/drop are unrestricted by faction permissions |
 | Block tools/farmland | Tool modification and universal farmland trample events |
 | Container menus | Block-backed slots and tracked block-opened menus; conservative insertion/extraction checks, including complex clicks |
 | Vanilla pistons | Claim anchors immovable; affected source and destination chunks must allow environment.piston |
@@ -40,9 +40,9 @@ Explosion scaling is not per-block persistent HP and introduces no scanning of a
 
 ## Permission catalog
 
-Territorial categories: `block` (break, place, modify), `container` (open, insert, extract), `access` (door, trapdoor, gate, button, lever, bed, pressure_plate), `entity` (interact, damage, mount, leash), `item` (use, pickup, drop), `machine` (use, configure, assemble, disassemble, wrench), `computer` (use, program, peripheral), ``transport` (operate, configure, dock), `fluid` (place, pickup), `explosive` (place, ignite).
+Territorial categories: `block` (break, place, modify), `container` (open, insert, extract), `access` (door, trapdoor, gate, button, lever, bed, pressure_plate), `machine` (use, configure, assemble, disassemble, wrench), `computer` (use, program, peripheral), `transport` (operate, configure, dock), `fluid` (place, pickup), `explosive` (place, ignite).
 
-Some names are reserved in the resolver but have no complete enforcement hook, including access.pressure_plate, entity.mount/leash, item.*, machine.assemble/disassemble, computer.program/peripheral, transport.*. `entity.damage` only covers direct attack events in this release. `explosive.ignite` covers direct vanilla ignition-item interaction, not all indirect redstone mechanisms. Actorless environmental/automation rules are independent of player permissions. See below. These limitations are intentional disclosures, not guarantees.
+Some names are reserved in the resolver but have no complete enforcement hook, including access.pressure_plate, machine.assemble/disassemble, computer.program/peripheral, transport.*, waystone.*. Entity and item nodes have been removed. `explosive.ignite` covers direct vanilla ignition-item interaction, not all indirect redstone mechanisms. Actorless environmental/automation rules are independent of player permissions. See below. These limitations are intentional disclosures, not guarantees.
 
 Administrative catalog: `faction` (rename, configure), `member` (invite, kick, ban), `rank` (create, delete, modify, assign), `permission` (view, modify), `claim` (create, remove, configure), `group` (create, delete, modify), `location` (view, create, delete, modify), `communication` (announce, motd), `log` (view).
 

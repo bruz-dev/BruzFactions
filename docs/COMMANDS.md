@@ -206,3 +206,7 @@ Admin scopes: `faction <faction>`, `group <faction> <group>`, `claim <claim>`. `
 ## Regional permissions
 
 `/f group priority <group> <0-100>` and `/f claim priority <claim> <0-100>` set regional priorities (owner only). Use `/f perm set group <group> everyone <node> <allow|deny|unset>` or `/f perm set claim <claim> everyone <node> <allow|deny|unset>`. Roles are edited at faction scope. Legacy subject-specific regional rules can still be inspected or removed, but new targeted regional writes are rejected.
+
+### Large Claim Block
+
+`bruzfactions:large_claimblock` claims a 5×5 chunk square centered on its placement chunk, consuming 25 claim-limit slots. Placement fails atomically on overlap, insufficient capacity or crossing the world border. Any part resolves to the same physical anchor for unclaim, repair and transfer; the entire footprint is removed/transferred together. Individual chunk names, priorities and group membership remain independently editable.
