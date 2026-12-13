@@ -1,8 +1,8 @@
 # BruzFactions 0.1.0-alpha — source release
 
-Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. GUI and JourneyMap overlay are deliberately deferred.
+Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. JourneyMap provides passive private-by-default seamless territory overlays; GUI is deliberately excluded.
 
-**Status:** development source, not an installable mod JAR. The dependency-independent model was compiled using Java 21 and passed 36 regression checks. All Java files passed the Java parser. The NeoForge/Brigadier/Gson adapters and Mixins have NOT been dependency-compiled or launched. No multiplayer or modpack integration test has been run. Do not deploy to a competitive SMP until the checklist in `docs/TESTING.md` passes. Some proposed permission nodes are extension points, not enforced game mechanics; see `docs/PROTECTION.md`.
+**Status:** development source, not an installable mod JAR. The current dependency-independent model passed 84 regression checks in Java 21. The geometry suite previously passed 2,000 randomized layouts. The NeoForge/Brigadier/Gson adapters and Mixins have NOT been dependency-compiled or launched. No multiplayer or modpack integration test has been run. Do not deploy to a competitive SMP until the checklist in `docs/TESTING.md` passes. Some proposed permission nodes are extension points, not enforced game mechanics; see `docs/PROTECTION.md`.
 
 ## Build and install
 
@@ -35,14 +35,11 @@ On first run, the mod creates `<world>/bruzfactions/config.json` and `<world>/br
 ```json
 {
   "claimLimit": 128,
-  "blastMultiplier": 2.0,
-  "blockCreeperDamage": true,
-  "blockBoundaryAutomation": true,
-  "blockBoundaryFluids": true
+  "blastMultiplier": 2.0
 }
 ```
 
-`claimLimit` 0–100000; a faction-specific override uses `/fa faction limit <faction> <amount>`; `-1` resets to server default. `blastMultiplier` 1–20. `/fa reload` loads configuration only. Default blast multiplier is applied to existing resistance during vanilla explosion propagation, not a random post-explosion survival chance. The anchor base resistance is 6; claimed resistance is 12 at default. Stronger explosives or contact TNT may breach it, but exact blast balance must be tested. Creeper block damage in claims is filtered by default.
+`claimLimit` 0–100000; a faction-specific override uses `/fa faction limit <faction> <amount>`; `-1` resets to server default. `blastMultiplier` 1–20. `/fa reload` loads configuration only. Default blast multiplier is applied to existing resistance during vanilla explosion propagation, not a random post-explosion survival chance. The anchor base resistance is 6; claimed resistance is 12 at default. Stronger explosives or contact TNT may breach it, but exact blast balance must be tested. Creeper block damage in claims is filtered by default. Universal faction/group/chunk rules now supersede the old blockCreeperDamage, blockBoundaryAutomation and blockBoundaryFluids config flags (ignored if present). Older player/rank turtle or automation permissions no longer control those mechanics; configure universal rules explicitly. Back up before updating.
 
 Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory. It is intentionally NOT Minecraft SavedData to allow independent validation, backups and straightforward inspection. Writes are dirty-state batched (every 200 ticks, overworld save and orderly shutdown). The world and JSON snapshots are not a single crash-atomic transaction: if a crash creates mismatches, `/fa claim validate` reports loaded missing anchors; repair explicitly. Always back up both world and metadata together. Restore only permits metadata backups with identical anchor locations; it cannot restore physical blocks.
 
@@ -54,9 +51,9 @@ Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory
 - `Store.java` — atomic persistence, configuration, metadata backup and restore.
 - `FactionCommands.java` — Brigadier registration, contextual arguments, command handlers, confirmation checks, administration.
 - `BruzFactions.java` — registries, server lifecycle, central authorization and claim anchor.
-- `Protection.java` — NeoForge events, physical claiming, chat, border visualization and menu context.
-- `mixin/` — vanilla explosion resistance, hopper, fluid, destruction and menu hooks.
+- `Protection.java` — NeoForge events, physical claiming, colored faction chat and menu context.
+- `mixin/` — vanilla explosion resistance, hopper, fluid, fire, destruction, menu and optional CC:Tweaked 1.119.0 turtle hooks.
 - `src/main/resources` — original claim texture, native block/item models, recipe, loot table, tool/contraption tags, mod metadata.
 - `src/test` — offline Java-only tests.
 
-Read `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/TESTING.md` before deployment.
+Read `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/JOURNEYMAP.md`, `docs/TESTING.md` before deployment.
