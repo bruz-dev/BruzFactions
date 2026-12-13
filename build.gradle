@@ -15,3 +15,6 @@ tasks.register('coreTest', JavaExec) {
     mainClass = 'com.bruz.factions.core.CoreTest'
 }
 check.dependsOn coreTest
+
+repositories { mavenCentral(); maven { url = 'https://maven.blamejared.com' } }
+dependencies { compileOnly 'info.journeymap:journeymap-api-neoforge:2.0.0-1.21.1' }
