@@ -20,8 +20,26 @@ abstract class FactionPanel extends Screen {
     void text(GuiGraphics g,String s,int x,int y,int w,int color){g.drawString(font,font.plainSubstrByWidth(s==null?"":s,Math.max(0,w)),x,y,color,false);}
     void frame(GuiGraphics g){g.fill(0,0,width,height,BG);g.fill(0,0,width,29,PANEL);g.fill(0,28,width,29,accent());g.fill(0,height-20,width,height,PANEL);text(g,"BRUZ / "+getTitle().getString(),9,10,width-86,TEXT);text(g,feedback.isEmpty()?"Esc to return  |  Changes are validated by the server":feedback,8,height-14,width-16,MUTED);}
     Button button(int x,int y,int w,int h,String title,boolean enabled,Runnable action){
-        Button b=Button.builder(Component.literal(font.plainSubstrByWidth(title,Math.max(1,w-8))),v->action.run()).bounds(x,y,Math.max(1,w),h).build();
+        Button b=new FlatButton(x,y,Math.max(1,w),h,Component.literal(title),v->action.run(),accent());
         b.active=enabled;b.setTooltip(Tooltip.create(Component.literal(title)));addRenderableWidget(b);return b;
+    }
+    /** Flat industrial-themed widgets keep vanilla keyboard and narration behaviour. */
+    static final class FlatButton extends Button {
+        private final int accent;
+        FlatButton(int x,int y,int w,int h,Component label,OnPress action,int accent){super(x,y,w,h,label,action,DEFAULT_NARRATION);this.accent=accent;}
+        @Override protected void renderWidget(GuiGraphics g,int mx,int my,float partial){
+            int x=getX(),y=getY(),w=getWidth(),h=getHeight();
+            boolean hover=active&&isHoveredOrFocused();
+            g.fill(x,y,x+w,y+h,active?(hover?0xFF344858:0xFF283541):0xFF202832);
+            g.fill(x,y,x+w,y+1,hover?accent:0xFF394653);
+            g.fill(x,y+h-1,x+w,y+h,hover?accent:0xFF192027);
+            if(isFocused())g.fill(x,y,x+2,y+h,accent);
+            var font=net.minecraft.client.Minecraft.getInstance().font;
+            String label=font.plainSubstrByWidth(getMessage().getString(),Math.max(0,w-10));
+            int color=active?TEXT:0xFF75848F;
+            if(label.contains(" | ALLOW"))color=0xFFA5D9B4;else if(label.contains(" | DENY"))color=0xFFE5AAAA;
+            g.drawString(font,label,x+5,y+(h-8)/2,color,false);
+        }
     }
     void send(String command){
         var connection=minecraft.getConnection();
