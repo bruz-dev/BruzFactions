@@ -18,6 +18,16 @@ public final class CoreTest {
         setRule(f,f,"faction:"+foreign.id,"container.open","allow");check(s.decision(f,cl,c,"container.open",false).allowed(),"foreign faction sharing");s.rename(foreign,"Traders");check(s.decision(f,cl,c,"container.open",false).allowed(),"stable faction reference");
         setRule(f,f,"rank:"+r.id,"member.invite","allow");check(s.decision(f,cl,b,"member.invite",false).allowed(),"internal administrative delegation");rejected(()->setRule(f,g,"rank:"+r.id,"member.kick","allow"));rejected(()->setRule(f,f,"faction:"+foreign.id,"member.kick","allow"));rejected(()->setRule(f,f,"everyone","unknown.node","allow"));
         Rank foreignRank=foreign.ranks.get(foreign.defaultRank);setRule(f,g,"foreignrank:"+foreign.id+":"+foreignRank.id,"machine.use","allow");check(s.decision(f,cl,c,"machine.use",false).allowed(),"foreign rank");foreignRank.name="renamed";check(s.decision(f,cl,c,"machine.use",false).allowed(),"stable rank reference");
+        check(!s.mapVisible(cl,c),"claims private by default");
+        check(s.mapVisible(cl,b),"members see private claims");
+        f.mapVisibility="public";check(s.mapVisible(cl,c),"public visible");
+        g.mapVisibility="private";check(!s.mapVisible(cl,c),"group can hide public faction");
+        cl.mapVisibility="public";check(s.mapVisible(cl,c),"individual public override");
+        cl.mapVisibility="shared";check(!s.mapVisible(cl,c),"shared denies without rule");
+        setRule(f,cl,"faction:"+foreign.id,"map.view","allow");check(s.mapVisible(cl,c),"explicit sharing");
+        cl.mapVisibility="private";check(!s.mapVisible(cl,c),"private overrides share permission");
+        cl.mapVisibility="inherit";g.mapVisibility="inherit";f.mapVisibility=null;check(!s.mapVisible(cl,c),"legacy absent visibility defaults private");
+        f.mapVisibility="private";check(s.mapVisible(cl,a),"owner sees private claim");
         rejected(()->s.removeMember(f,a));rejected(()->s.delete(f));s.transfer(f,b);check(s.decision(f,null,b,"faction.configure",false).allowed(),"ownership transfer");s.removeMember(f,a);check(s.factionOf(a)==null,"leave index");
         check(s.removeAnchor(cl.dimension,cl.x,cl.y,cl.z)==cl,"anchor removal");check(s.claim(cl.dimension,-1,-2)==null,"release on removal");check(s.claim(nether.dimension,-1,-2)==nether,"other dimension unaffected");s.rebuild();
         check(pack(-1,0)!=pack(0,-1)&&pack(Integer.MIN_VALUE,Integer.MAX_VALUE)!=pack(Integer.MAX_VALUE,Integer.MIN_VALUE),"chunk packing");
