@@ -49,7 +49,7 @@ abstract class FactionPanel extends Screen {
         Button b=new FlatButton(x,y,Math.max(1,w),h,Component.literal(title),v->action.run(),accent());
         b.active=enabled;b.setTooltip(Tooltip.create(Component.literal(title)));addRenderableWidget(b);return b;
     }
-    /** Flat industrial-themed widgets keep vanilla keyboard and narration behaviour. */
+    /** Journal widgets retain vanilla keyboard and narration behaviour. */
     static final class FlatButton extends Button {
         private final int accent;
         FlatButton(int x,int y,int w,int h,Component label,OnPress action,int accent){super(x,y,w,h,label,action,DEFAULT_NARRATION);this.accent=accent;}
@@ -61,11 +61,26 @@ abstract class FactionPanel extends Screen {
             g.fill(x,y+h-1,x+w,y+h,hover?0xFF9D682F:0xFFAD824E);
             if(isFocused())g.fill(x,y,x+2,y+h,accent);
             var font=net.minecraft.client.Minecraft.getInstance().font;
-            String label=font.plainSubstrByWidth(getMessage().getString(),Math.max(0,w-10));
+            String[] lines=getMessage().getString().split("\\n",2);
+            String label=font.plainSubstrByWidth(lines[0],Math.max(0,w-10));
             int color=active?TEXT:0xFF957F62;
             if(label.contains(" | ALLOW"))color=0xFF356437;else if(label.contains(" | DENY"))color=0xFF993D2C;
-            g.drawString(font,label,x+5,y+(h-8)/2,color,false);
+            if(lines.length>1&&h>=24){g.drawString(font,label,x+5,y+5,color,false);g.drawString(font,font.plainSubstrByWidth(lines[1],Math.max(0,w-10)),x+5,y+16,MUTED,false);}else g.drawString(font,label,x+5,y+(h-8)/2,color,false);
         }
+    }
+    Button bookmark(int x,int y,int w,int h,String label,boolean active,Runnable action){
+        Button b=new Button(x,y,w,h,Component.literal(label),v->action.run(),Button.DEFAULT_NARRATION){
+            @Override protected void renderWidget(GuiGraphics g,int mx,int my,float partial){
+                int xx=getX(),yy=getY();boolean hover=isHoveredOrFocused();
+                g.fill(xx,yy,xx+getWidth(),yy+getHeight(),0xFF57351F);
+                g.fill(xx+1,yy+1,xx+getWidth()-1,yy+getHeight()-1,active?0xFF42734D:hover?0xFF9D6937:0xFF78502E);
+                g.fill(xx+2,yy+2,xx+getWidth()-2,yy+3,0xFFD7AD65);
+                g.fill(xx+2,yy+getHeight()-3,xx+getWidth()-2,yy+getHeight()-2,0xFFD7AD65);
+                if(active)g.fill(xx+2,yy+3,xx+4,yy+getHeight()-3,0xFFF3D78A);
+                String text=font.plainSubstrByWidth(label,getWidth()-10);
+                g.drawString(font,text,xx+6,yy+(getHeight()-8)/2,0xFFF5E4BE,false);
+            }
+        };b.setTooltip(Tooltip.create(Component.literal(label)));addRenderableWidget(b);return b;
     }
     void send(String command){
         var connection=minecraft.getConnection();
