@@ -71,19 +71,19 @@ final class PolicyPanel extends FactionPanel {
     }
     private List<String> names(String page){return view.rows(page).stream().map(Row::ref).toList();}
     private void personal(){
-        choose("Who does this rule apply to?",List.of("everyone","members","outsiders","rank","player","faction","foreign rank"),kind->{
+        choose("Who does this rule apply to?",List.of("everyone","members","outsiders","role","player","faction","foreign role"),kind->{
             switch(kind){
-                case "rank"->choose("Select rank",names("Ranks"),n->node("rank "+q(n)));
+                case "role"->choose("Select role",names("Ranks"),n->node("role "+q(n)));
                 case "player"->prompt("Player name","",32,n->node("player "+q(n)));
                 case "faction"->choose("Select faction",names("Directory"),n->node("faction "+q(n)));
-                case "foreign rank"->choose("Select faction",names("Directory"),n->prompt("Foreign rank name","",32,r->node("faction "+q(n)+" rank "+q(r))));
+                case "foreign role"->choose("Select faction",names("Directory"),n->prompt("Foreign role name","",32,r->node("faction "+q(n)+" role "+q(r))));
                 default->node(kind);
             }
         });
     }
     private void node(String subject){
         List<String> nodes=new ArrayList<>(view.personalNodes());
-        if(!scope.equals("faction")||!(subject.equals("members")||subject.startsWith("rank ")))nodes.removeIf(com.bruz.factions.core.State.ADMIN::contains);
+        if(!scope.equals("faction")||!(subject.equals("members")||subject.startsWith("role ")))nodes.removeIf(com.bruz.factions.core.State.ADMIN::contains);
         var patterns=new TreeSet<String>();for(String node:nodes)patterns.add(node.substring(0,node.indexOf('.'))+".*");nodes.addAll(patterns);Collections.sort(nodes);
         choose("Choose permission",nodes,n->choose(n,List.of("allow","deny","unset"),v->send("f perm set "+scope+" "+subject+" "+q(n)+" "+v)));
     }
