@@ -48,8 +48,8 @@ final class PolicyPanel extends FactionPanel {
             String line,tooltip;
             if(universal){
                 Policy p=filtered.get(n);line=p.node()+"  |  "+p.effective().toUpperCase(Locale.ROOT)+" / "+p.source();
-                tooltip="Explicit: "+p.explicit()+"\\nEffective: "+p.effective()+" ("+p.source()+")\nClick to change the rule.";
-            }else{Row r=personalRows.get(n);line=r.title()+"  |  "+r.subtitle();tooltip=r.title()+"\\n"+r.subtitle();}
+                tooltip="Explicit: "+p.explicit()+"\nEffective: "+p.effective()+" ("+p.source()+")\nClick to change the rule.";
+            }else{Row r=personalRows.get(n);line=r.title()+"  |  "+r.subtitle();tooltip=r.title()+"\n"+r.subtitle();}
             b.setMessage(Component.literal(font.plainSubstrByWidth(line,width-32)));b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tooltip)));
         }
         prev.active=offset>0;next.active=offset+rowCount<count;
