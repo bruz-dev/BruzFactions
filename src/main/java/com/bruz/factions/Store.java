@@ -13,7 +13,7 @@ import net.minecraft.world.level.storage.LevelResource;
 /** Atomic world-local storage. All access is on the server thread. */
 public final class Store {
     static final Gson JSON=new GsonBuilder().setPrettyPrinting().create();
-    public static final class Config { public int claimLimit=128; public float blastMultiplier=2.0f; public boolean blockCreeperDamage=true; public boolean blockBoundaryAutomation=true; public boolean blockBoundaryFluids=true; }
+    public static final class Config { public int claimLimit=128; public float blastMultiplier=2.0f; }
     final Path dir,file; public State state; public Config config; boolean dirty;
     Store(MinecraftServer server){dir=server.getWorldPath(LevelResource.ROOT).resolve("bruzfactions");file=dir.resolve("state.json");try{Files.createDirectories(dir);reloadConfig();state=Files.exists(file)?read(file):new State();state.rebuild();}catch(Exception e){throw new IllegalStateException("BruzFactions could not load; refusing to start with empty protection data",e);}}
     static State read(Path path)throws IOException{JsonObject root=JsonParser.parseString(Files.readString(path)).getAsJsonObject();if(!root.has("schema")||root.get("schema").getAsInt()!=1||!root.has("factions")||!root.has("claims")||!root.has("players")||!root.has("audit"))throw new IOException("Invalid state schema");State s=JSON.fromJson(root,State.class);s.rebuild();return s;}
