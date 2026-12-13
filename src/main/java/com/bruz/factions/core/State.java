@@ -14,7 +14,7 @@ public final class State {
     static { ALL.addAll(TERRITORY); ALL.addAll(ADMIN); for(String n:UNIVERSAL)UNIVERSAL_WILDCARDS.put(n,n.substring(0,n.indexOf('.'))+".*"); }
     static Set<String> nodes(String input) { var out=new TreeSet<String>(); for(String s:input.split(" ")) {var p=s.split(":");for(String n:p[1].split(","))out.add(p[0]+"."+n);}return Collections.unmodifiableSet(out); }
     public static String key(String s){return s.toLowerCase(Locale.ROOT);}
-    public static String name(String s){if(!s.matches("[A-Za-z0-9_-]{1,32}") || Set.of("here","everyone","members","outsiders").contains(key(s)))throw fail("Use 1–32 letters, digits, underscores or hyphens; reserved names are not allowed.");return s;}
+    public static String name(String s){if(!s.matches("[A-Za-z0-9_-]{1,32}") || Set.of("here","everyone","members","outsiders","universal").contains(key(s)))throw fail("Use 1–32 letters, digits, underscores or hyphens; reserved names are not allowed.");return s;}
     public static IllegalArgumentException fail(String s){return new IllegalArgumentException(s);}
     public static void require(boolean b,String s){if(!b)throw fail(s);}
     public static String id(){return UUID.randomUUID().toString();}
@@ -27,10 +27,11 @@ public final class State {
     private transient Map<String,Faction> byName=new HashMap<>();
     public static class Rules { public Map<String,Rule> rules=new LinkedHashMap<>(); }
     public static class Rule { public Integer priority; public Map<String,String> nodes=new TreeMap<>(); }
-    public static class Rank { public String id=State.id(), name; public int priority=40; public Rank(){} public Rank(String n){name=n;} }
+    public static class Rank { public String id=State.id(), name; public int priority=40; public Set<String> automaticFactions=new LinkedHashSet<>(); public Rank(){} public Rank(String n){name=n;} }
     public static class Faction extends Rules {
         public String id=State.id(),name,owner,description="",tag="",color="white",recruitment="invite",visibility="public",motd="",defaultRank;
         public int limit=-1;
+        public Map<String,Integer> builtinPriorities=new HashMap<>();
         public String mapVisibility="private";
         public Map<String,Set<String>> members=new LinkedHashMap<>();
         public Set<String> invites=new LinkedHashSet<>(), bans=new LinkedHashSet<>();
@@ -41,6 +42,7 @@ public final class State {
         public Group group(String n){return find(groups.values(),g->g.name.equalsIgnoreCase(n),"Unknown group: "+n);}
         public Location location(String n){return find(locations.values(),g->g.name.equalsIgnoreCase(n),"Unknown location: "+n);}
         public Set<String> roles(String p){return members.getOrDefault(p,Set.of());}
+        public int builtinPriority(String subject){return builtinPriorities.getOrDefault(subject,subject.equals("everyone")?0:10);}
     }
     public static class Group extends Rules { public String id=State.id(), name,color="white"; public String mapVisibility="inherit"; }
     public static class Claim extends Rules { public String faction,dimension,name="",group; public String mapVisibility="inherit"; public int x,y,z; public long chunk(){return pack(x>>4,z>>4);} public String ref(){return dimension+" "+(x>>4)+" "+(z>>4);} public String defaultName(){return dimension+"/"+(x>>4)+","+(z>>4);} public String displayName(){return name==null||name.isBlank()?defaultName():name;} }
@@ -49,7 +51,31 @@ public final class State {
     public record Decision(boolean allowed,String source,List<String> trace){}
     record Candidate(String source,int priority,int scope,int specificity,boolean allowed){}
     static <T> T find(Collection<T> items,Predicate<T> match,String error){return items.stream().filter(match).findFirst().orElseThrow(()->fail(error));}
-    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();for(Faction f:factions.values()){require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");require(c.group==null||f.groups.containsKey(c.group),"Orphan group");}}
+    /** Migrate old wildcard records without changing their previous effective values. */
+    static void expandLegacy(Rules scope){
+        for(var e:scope.rules.entrySet()){
+            Set<String> catalog=e.getKey().equals("universal")?UNIVERSAL:ALL;
+            var nodes=e.getValue().nodes;
+            for(var rule:new ArrayList<>(nodes.entrySet()))if(rule.getKey().endsWith(".*")){
+                for(String n:catalog)if(matches(rule.getKey(),n))nodes.putIfAbsent(n,rule.getValue());
+                nodes.remove(rule.getKey());
+            }
+        }
+    }
+    public Set<String> effectiveRoles(Faction f,String player){
+        Set<String> roles=new LinkedHashSet<>(f.roles(player));
+        Faction current=factionOf(player);
+        if(current!=null&&current!=f)for(Rank role:f.ranks.values())
+            if(role.automaticFactions.contains(current.id))roles.add(role.id);
+        return roles;
+    }
+    public int roleCount(Faction f,Rank role){
+        Set<String> people=new HashSet<>();
+        f.members.forEach((p,roles)->{if(roles.contains(role.id))people.add(p);});
+        for(String id:role.automaticFactions){Faction foreign=factions.get(id);if(foreign!=null&&foreign!=f)people.addAll(foreign.members.keySet());}
+        return people.size();
+    }
+    public void rebuild(){membership=new HashMap<>();byName=new HashMap<>();for(Faction f:factions.values()){expandLegacy(f);f.groups.values().forEach(State::expandLegacy);require(byName.put(key(f.name),f)==null,"Duplicate faction name");require(f.members.containsKey(f.owner),"Owner is not a member");require(f.ranks.containsKey(f.defaultRank),"Missing default rank");for(var e:f.members.entrySet()){require(membership.put(e.getKey(),f)==null,"Player in multiple factions");require(f.ranks.keySet().containsAll(e.getValue()),"Missing assigned rank");}}for(var dim:claims.entrySet())for(var e:dim.getValue().entrySet()){Claim c=e.getValue();expandLegacy(c);require(dim.getKey().equals(c.dimension)&&e.getKey()==c.chunk(),"Invalid claim key");Faction f=factions.get(c.faction);require(f!=null,"Orphan claim");require(c.group==null||f.groups.containsKey(c.group),"Orphan group");}}
     public Faction factionOf(String p){return membership.get(p);}
     public Faction faction(String n){Faction f=byName.get(key(n));if(f==null)f=factions.get(n);require(f!=null,"Unknown faction: "+n);return f;}
     public Faction own(String p){Faction f=factionOf(p);require(f!=null,"You are not in a faction.");return f;}
@@ -85,7 +111,7 @@ public final class State {
     public static void validateNode(String n){require(ALL.stream().anyMatch(x->matches(n,x)),"Unknown permission node: "+n);}
     public static boolean adminPattern(String n){return ADMIN.stream().anyMatch(x->matches(n,x));}
     public static boolean internal(String s){return s.equals("members")||s.startsWith("rank:");}
-    public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(s.startsWith("player:"))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return s.equals("everyone")?0:10;}
+    public static int defaultPriority(Faction f,String s){if(s.startsWith("rank:")){Rank r=f.ranks.get(s.substring(5));return r==null?40:r.priority;}if(s.startsWith("player:"))return 50;if(s.startsWith("foreignrank:"))return 30;if(s.startsWith("faction:"))return 20;return f.builtinPriority(s);}
     public static boolean universalPattern(String node){return UNIVERSAL.stream().anyMatch(n->matches(node,n));}
     public static boolean universalDefault(String node){
         return node.equals("environment.tnt")||node.equals("blast.resistance");
@@ -94,7 +120,7 @@ public final class State {
         require(universalPattern(node),"Unknown universal node: "+node);
         require(Set.of("allow","deny","unset").contains(value),"Invalid state.");
         Rule rule=scope.rules.computeIfAbsent("universal",k->new Rule());
-        if(value.equals("unset"))rule.nodes.remove(node);else rule.nodes.put(node,value);
+        for(String exact:UNIVERSAL)if(matches(node,exact)){if(value.equals("unset"))rule.nodes.remove(exact);else rule.nodes.put(exact,value);}
         if(rule.nodes.isEmpty())scope.rules.remove("universal");
     }
     /** Nearest scope wins; exact beats wildcard within a scope. No owner bypass. */
@@ -109,7 +135,7 @@ public final class State {
             if(scopes[i]==null)continue;
             Rule r=scopes[i].rules.get("universal");if(r==null)continue;
             String value=r.nodes.get(node);
-            if(value==null)value=r.nodes.get(node.substring(0,node.indexOf('.'))+".*");
+            
             if(value==null)continue;
             allow=value.equals("allow");source=switch(i){case 0->"Faction";case 1->"Group";default->"Claim";};
             if(explain)trace.add(source+": "+value);
@@ -119,7 +145,7 @@ public final class State {
     private static String universalValue(Rules scope,String node,String wildcard){
         if(scope==null)return null;
         Rule r=scope.rules.get("universal");if(r==null)return null;
-        String value=r.nodes.get(node);return value==null?r.nodes.get(wildcard):value;
+        return r.nodes.get(node);
     }
     public boolean universalAllowed(Claim c,String node){
         if(!UNIVERSAL.contains(node))return false;
@@ -132,7 +158,7 @@ public final class State {
         return value==null?universalDefault(node):value.equals("allow");
     }
     public Decision universal(Claim c,String node,boolean explain){return universal(factions.get(c.faction),c,null,node,explain);}
-    public static void setRule(Faction f,Rules scope,String s,String n,String value){require(!s.equals("universal"),"Use universal rules.");validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());if(value.equals("unset"))r.nodes.remove(n);else r.nodes.put(n,value);}
+    public static void setRule(Faction f,Rules scope,String s,String n,String value){require(!s.equals("universal"),"Use universal rules.");validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());for(String exact:ALL)if(matches(n,exact)){if(value.equals("unset"))r.nodes.remove(exact);else r.nodes.put(exact,value);}}
     public Decision decision(Faction f,Claim c,String p,String n,boolean explain){return decision(f,c,c==null||c.group==null?null:f.groups.get(c.group),p,n,explain);}
     public Decision decision(Faction f,Claim c,Group g,String p,String n,boolean explain){
         if(!ALL.contains(n))return new Decision(false,"Unknown node",List.of());
@@ -140,14 +166,14 @@ public final class State {
         boolean admin=ADMIN.contains(n), member=f.members.containsKey(p);
         if(admin&&!member)return new Decision(false,"Not a member",List.of());
         List<String> subjects=new ArrayList<>();if(!admin)subjects.add("everyone");subjects.add(member?"members":"outsiders");
-        if(member)for(String r:f.roles(p))subjects.add("rank:"+r);
+        if(member||!admin)for(String r:effectiveRoles(f,p))subjects.add("rank:"+r);
         if(!admin){subjects.add("player:"+p);Faction foreign=factionOf(p);if(foreign!=null&&foreign!=f){subjects.add("faction:"+foreign.id);for(String r:foreign.roles(p))subjects.add("foreignrank:"+foreign.id+":"+r);}}
         List<String> trace=explain?new ArrayList<>():List.of(); Candidate best=null;
-        if(!admin&&member)best=new Candidate("Built-in member access",10,0,0,true);
+        if(!admin&&member)best=new Candidate("Built-in member access",f.builtinPriority("members"),0,0,true);
         if(admin&&member&&n.equals("location.view"))best=new Candidate("Built-in member access",10,0,0,true);
-        if(explain&&best!=null)trace.add(best.source+" priority=10 allow");
+        if(explain&&best!=null)trace.add(best.source+" priority="+best.priority+" allow");
         Rules[] scopes=admin?new Rules[]{f}:new Rules[]{f,g,c};
-        for(int i=0;i<scopes.length;i++){Rules scope=scopes[i];if(scope==null)continue;for(String subject:subjects){Rule rule=scope.rules.get(subject);if(rule==null)continue;int priority=rule.priority==null?defaultPriority(f,subject):rule.priority;String exact=rule.nodes.get(n),wild=rule.nodes.get(n.substring(0,n.indexOf('.'))+".*");String v=exact==null?wild:exact;if(v==null)continue;Candidate a=new Candidate((i==0?"faction":i==1?"group":"claim")+"/"+subject,priority,i,exact==null?0:1,v.equals("allow"));if(explain)trace.add(a.source+" priority="+priority+" "+v+(exact==null?" (wildcard)":""));if(best==null||compare(a,best)>0)best=a;}}
+        for(int i=0;i<scopes.length;i++){Rules scope=scopes[i];if(scope==null)continue;for(String subject:subjects){Rule rule=scope.rules.get(subject);if(rule==null)continue;int priority=rule.priority==null?defaultPriority(f,subject):rule.priority;String exact=rule.nodes.get(n);String v=exact;if(v==null)continue;Candidate a=new Candidate((i==0?"faction":i==1?"group":"claim")+"/"+subject,priority,i,exact==null?0:1,v.equals("allow"));if(explain)trace.add(a.source+" priority="+priority+" "+v+(exact==null?" (wildcard)":""));if(best==null||compare(a,best)>0)best=a;}}
         return new Decision(best!=null&&best.allowed,best==null?"Default deny":best.source,trace);
     }
     static int compare(Candidate a,Candidate b){int x=Integer.compare(a.priority,b.priority);if(x==0)x=Integer.compare(a.scope,b.scope);if(x==0)x=Integer.compare(a.specificity,b.specificity);if(x==0)x=Boolean.compare(!a.allowed,!b.allowed);return x;}
