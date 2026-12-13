@@ -11,5 +11,6 @@ public record GuiView(boolean open,String faction,String color,String descriptio
     public record Policy(String node,String explicit,String effective,String source){}
     public List<Row> rows(String page){return pages.getOrDefault(page,List.of());}
     public boolean can(String capability){return capabilities.contains(capability);}
+    public GuiView withChat(List<Row> chat){var updated=new LinkedHashMap<>(pages);updated.put("Chat",List.copyOf(chat));return new GuiView(open,faction,color,description,owner,isOwner,memberCount,claimCount,claimLimit,capabilities,settings,updated,policies,personalNodes,truncated);}
     public boolean member(){return !faction.isEmpty();}
 }
