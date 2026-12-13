@@ -21,6 +21,9 @@ public final class ClaimMapPlugin implements IServerPlugin {
     public String getModId(){return BruzFactions.ID;}
     public void initialize(IServerAPI serverApi){
         api=serverApi.getOverlayApi();
+        BruzFactions.LOGGER.info("BruzFactions JourneyMap server overlay API initialized");
+        ClaimMapBridge.available=true;
+        ClaimMapBridge.invalidate=id->{revisions.remove(id);sent.remove(id);};
         ClaimMapBridge.sync=this::tick;
         ClaimMapBridge.reset=()->{sent.clear();revisions.clear();};
     }
@@ -29,9 +32,10 @@ public final class ClaimMapPlugin implements IServerPlugin {
         var online=new HashSet<UUID>();
         for(var p:server.getPlayerList().getPlayers()){
             UUID id=p.getUUID();online.add(id);
+            if(p.tickCount<40)continue;
             long rev=FactionCommands.revision;
             if(Objects.equals(revisions.get(id),rev))continue;
-            try{refresh(p);revisions.put(id,rev);}catch(RuntimeException e){BruzFactions.LOGGER.warn("Claim overlay sync failed",e);}
+            try{refresh(p);revisions.put(id,rev);}catch(RuntimeException e){BruzFactions.LOGGER.warn("Claim overlay sync failed",e);sent.remove(id);revisions.remove(id);}
         }
         sent.keySet().retainAll(online);revisions.keySet().retainAll(online);
     }
@@ -47,7 +51,7 @@ public final class ClaimMapPlugin implements IServerPlugin {
             var format=ChatFormatting.getByName(g==null?f.color:g.color);
             int color=format==null||format.getColor()==null?0xFFFFFF:format.getColor();
             String label=c.name.isBlank()?(g==null?f.name:g.name):c.name;
-            var props=new OverlayShapeProps(color,0.20f,color,1.5f,0.9f,1000,0,32,EnumSet.of(Context.UI.Fullscreen,Context.UI.Minimap),EnumSet.allOf(Context.MapType.class),label,f.name+(g==null?"":" / "+g.name));
+            var props=new OverlayShapeProps(color,0.20f,color,1.5f,0.9f,1000,2,16384,EnumSet.of(Context.UI.Fullscreen,Context.UI.Minimap),EnumSet.allOf(Context.MapType.class),label,f.name+(g==null?"":" / "+g.name));
             var dimension=ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(c.dimension));
             next.put(key,new ServerPolygon(key,dimension,List.of(new OverlayPolygon(ring,List.of())),props));
         }
