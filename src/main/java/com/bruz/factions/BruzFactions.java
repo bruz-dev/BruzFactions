@@ -34,7 +34,7 @@ public final class BruzFactions {
     public static final DeferredItem<BlockItem> CLAIM_ITEM=ITEMS.registerSimpleBlockItem("claimblock",CLAIM);
     static boolean authorizedAnchorRemoval;
     static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), debug=new HashSet<>();
-    public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
+    public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);modBus.addListener(GuiNetwork::register);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
     void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS))e.accept(CLAIM_ITEM.get());}
     void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
     void stopping(ServerStoppingEvent e){flush();}
