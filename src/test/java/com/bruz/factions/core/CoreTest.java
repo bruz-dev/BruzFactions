@@ -66,7 +66,7 @@ public final class CoreTest {
         setUniversal(g,"turtle.dig","deny");check(!s.universalAllowed(cl,"turtle.dig"),"group override");
         setUniversal(cl,"turtle.*","allow");check(s.universalAllowed(cl,"turtle.dig"),"claim category operation beats broader exact");check(!cl.rules.get("universal").nodes.containsKey("turtle.*"),"universal qualifier not stored");
         setUniversal(cl,"turtle.dig","deny");check(!s.universalAllowed(cl,"turtle.dig"),"exact node edits one category member");
-        setUniversal(cl,"turtle.dig","unset");check(s.universalAllowed(cl,"turtle.dig"),"unset inherits wildcard");
+        setUniversal(cl,"turtle.dig","unset");check(!s.universalAllowed(cl,"turtle.dig"),"unset inherits group exact rule");check(s.universalAllowed(cl,"turtle.place"),"unset preserves other expanded category members");
         setUniversal(cl,"turtle.*","unset");check(!s.universalAllowed(cl,"turtle.dig"),"unset inherits group");
         setUniversal(g,"turtle.dig","unset");check(s.universalAllowed(cl,"turtle.dig"),"unset inherits faction");
         setUniversal(cl,"blast.resistance","deny");check(!s.universalAllowed(cl,"blast.resistance"),"claim resistance off");
