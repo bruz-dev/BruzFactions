@@ -26,7 +26,7 @@ final class RolePermissionPanel extends FactionPanel {
         super("Permission",parent.view);this.parent=parent;this.node=node;this.scope=scope;this.subject=subject;this.claims=claims;this.priority=priority;
     }
     @Override int journalWidth(){return Math.max(1,Math.min(290,width-12));}
-    @Override int journalHeight(){return Math.min(144,height-8);}
+    @Override int journalHeight(){return Math.min(170,height-8);}
     private boolean multi(){return !claims.isEmpty();}
     private boolean universal(){return "universal".equals(subject);}
     private boolean individual(){return subject.startsWith("individual ");}
@@ -96,7 +96,7 @@ final class RolePermissionPanel extends FactionPanel {
     }
     @Override protected void init(){
         resetLayout();
-        int w=journalWidth(),rightW=Math.min(88,w/3),x=w-rightW-17;
+        int w=journalWidth(),rightW=Math.min(88,w/3),x=w-rightW-20;
         rowButton(x,36,rightW,18,titleCase(state())+(expanded?"  ^":"  v"),view.isOwner()&&loaded(),()->{expanded=!expanded;rebuildWidgets();});
         if(expanded)for(int i=0;i<3;i++){
             String value=List.of("allow","deny","unset").get(i);
@@ -104,12 +104,11 @@ final class RolePermissionPanel extends FactionPanel {
             selectedButton(b,value.equalsIgnoreCase(state()));
         }
         if(priority!=null&&!expanded)button(20,64,x-25,16,"Subject priority",view.isOwner()&&loaded(),priority);
-        centerButton(w/2-35,journalHeight()-35,70,17,"Back",true,this::onClose);
+        button(w/2-35,journalHeight()-53,70,17,"Back",true,this::onClose);
         if(!loaded()&&!requested){requested=true;refresh();}
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         parent.render(g,-10000,-10000,partial);
-        g.fill(0,0,width,height,0x77150D08);
         frame(g,mx,my);
         int w=journalWidth(),rightW=Math.min(88,w/3);
         text(g,node,20,42,w-rightW-44,TEXT);

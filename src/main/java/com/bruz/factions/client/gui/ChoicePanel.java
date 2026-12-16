@@ -19,7 +19,7 @@ final class ChoicePanel extends FactionPanel {
         resetLayout();
         int w=Math.min(journalWidth()-40,340),x=(journalWidth()-w)/2;buttons.clear();
         EditBox search=field(x,35,w,20,Component.literal("Search options"));search.setMaxLength(64);search.setHint(Component.literal("Search options..."));search.setValue(query);addRenderableWidget(search);
-        rowCount=Math.max(1,(journalHeight()-110)/ROW);
+        rowCount=Math.max(1,(journalHeight()-115)/ROW);
         for(int i=0;i<rowCount;i++){int index=i;buttons.add(rowButton(x,60+i*ROW,w-BAR-2,ROW_H,"",true,()->{if(offset+index>=entries.size())return;Entry e=entries.get(offset+index);if(e.header){if(!expanded.add(e.category))expanded.remove(e.category);updateRows();return;}minecraft.setScreen(parent);choice.accept(e.value);}));}
         button(x,journalHeight()-53,w,ROW_H,"Back",true,this::onClose);
         scrollList(x,60,w,rowCount*ROW,rowCount,()->entries.size(),()->offset,v->{offset=v;updateRows();});

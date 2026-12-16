@@ -93,12 +93,14 @@ final class PolicyPanel extends FactionPanel {
         var patterns=new TreeSet<String>();for(String node:nodes)patterns.add(node.substring(0,node.indexOf('.'))+".*");nodes.addAll(patterns);Collections.sort(nodes);
         choose("Choose permission",nodes,n->minecraft.setScreen(new RolePermissionPanel(this,n,scope,label,subject,null)));
     }
+    @Override String hint(){
+        return !universal&&"true".equals(view.settings().get("policyRuleLimit"))?"Rule list capped":super.hint();
+    }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);
         if(!scope.equals(view.settings().get("policyScope")))text(g,"Loading permission details...",20,84,journalWidth()-40,MUTED);
         else if(universal&&filtered.isEmpty())text(g,"No matching universal nodes.",20,90,journalWidth()-40,MUTED);
         else if(!universal&&personalRows.isEmpty())text(g,"No matching explicit rules.",20,90,journalWidth()-40,MUTED);
-        if(!universal&&"true".equals(view.settings().get("policyRuleLimit"))&&feedback.isEmpty())text(g,"Rule list capped",20,journalHeight()-28,journalWidth()-40,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}

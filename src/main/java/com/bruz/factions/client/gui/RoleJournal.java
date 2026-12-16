@@ -133,10 +133,10 @@ final class RoleJournal extends FactionPanel {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         frame(g,mx,my);int x=bookMiddle()+10,w=journalWidth()-x-20;
-        text(g,"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,regional()?(regionPage.equals("Claims")?"Overrides group and global":"Overrides global"):role.subtitle(),x,49,w,MUTED);
-        if(!regional()&&!individual()&&!universal()&&!builtin()&&journalHeight()>=205){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
+        text(g,universal()?"Mechanics":"Permissions",20,37,(journalWidth()-50)/2,TEXT);text(g,role.title(),x,37,w,TEXT);text(g,regional()?(regionPage.equals("Claims")?"Overrides group and global":"Overrides global"):role.subtitle(),x,49,w,MUTED);
+        if(!regional()&&!individual()&&!universal()&&!builtin()&&journalHeight()>=214){text(g,"Linked factions:",x,135,w,TEXT);text(g,role.data().getOrDefault("links",""),x,147,w,MUTED);}
         
-        if(nodes.isEmpty())text(g,"No visible permissions",20,77,(journalWidth()-50)/2,MUTED);
+        if(nodes.isEmpty())text(g,query.isBlank()?"No visible permissions":"No matches",20,77,(journalWidth()-50)/2,MUTED);
         endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
     @Override public void onClose(){parent.view=view;minecraft.setScreen(parent);}

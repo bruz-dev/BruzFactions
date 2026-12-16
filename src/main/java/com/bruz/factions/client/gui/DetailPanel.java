@@ -82,7 +82,7 @@ final class DetailPanel extends FactionPanel {
     private List<String> colors(){return List.of("white","gray","dark_gray","black","red","dark_red","gold","yellow","green","dark_green","aqua","dark_aqua","blue","dark_blue","light_purple","dark_purple");}
     @Override protected void init(){
         resetLayout();
-        var actions=actions();int columns=2,w=(journalWidth()-48-BAR)/columns,rows=Math.max(1,(journalHeight()-126)/ROW);
+        var actions=actions();int columns=2,w=(journalWidth()-48-BAR)/columns,rows=Math.max(1,(journalHeight()-128)/ROW);
         int totalRows=(actions.size()+columns-1)/columns;
         offset=clampOffset(offset,totalRows,rows);
         for(int i=0;i<rows*columns&&offset*columns+i<actions.size();i++){
@@ -92,7 +92,7 @@ final class DetailPanel extends FactionPanel {
         button(20,journalHeight()-53,journalWidth()-40,ROW_H,"Back",true,this::onClose);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
-        frame(g,mx,my);text(g,row.title(),20,36,journalWidth()-40,TEXT);text(g,row.subtitle(),20,48,journalWidth()-40,MUTED);
+        frame(g,mx,my);text(g,row.title(),20,36,journalWidth()-40,GOLD);text(g,row.subtitle(),20,48,journalWidth()-40,MUTED);
         String details=page.equals("Settings")?"Recruitment: "+view.settings().get("recruitment")+"  |  Map: "+view.settings().get("mapVisibility"):row.data().getOrDefault("description",row.data().getOrDefault("anchor",""));
         text(g,details,20,60,journalWidth()-40,MUTED);endFrame(g);super.render(g,mx,my,partial);textTooltip(g,mx,my);
     }
