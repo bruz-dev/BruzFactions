@@ -2,6 +2,7 @@ package com.bruz.factions.client.gui;
 
 import com.bruz.factions.BruzFactions;
 import com.bruz.factions.GuiNetwork;
+import com.bruz.factions.TerritoryAtlas;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -28,6 +29,9 @@ public final class FactionClient {
         }
     }
     @SubscribeEvent public static void setup(FMLClientSetupEvent event){
+        TerritoryAtlas.receive=tile->{
+            if(Minecraft.getInstance().screen instanceof FactionScreen screen)screen.atlas.accept(tile);
+        };
         GuiNetwork.clientView=view->{
             var mc=Minecraft.getInstance();
             if(mc.player==null)return;

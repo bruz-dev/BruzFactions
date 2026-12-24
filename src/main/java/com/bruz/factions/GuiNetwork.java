@@ -21,8 +21,8 @@ public final class GuiNetwork {
     public static Consumer<GuiView> clientView=v->{};
     private record Request(int tick,long revision,String scope){}
     private static final Map<UUID,Request> requests=new HashMap<>();
-    static void forget(UUID player){requests.remove(player);}
-    static void clear(){requests.clear();}
+    static void forget(UUID player){requests.remove(player);TerritoryAtlas.forget(player);}
+    static void clear(){requests.clear();TerritoryAtlas.clear();}
     private GuiNetwork(){}
     public record ViewPacket(String json) implements CustomPacketPayload {
         public static final Type<ViewPacket> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BruzFactions.ID,"faction_view"));
@@ -30,7 +30,9 @@ public final class GuiNetwork {
         @Override public Type<ViewPacket> type(){return TYPE;}
     }
     static void register(RegisterPayloadHandlersEvent event){
-        var registrar=event.registrar("3");registrar.playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
+        var registrar=event.registrar("4");registrar.playToClient(ViewPacket.TYPE,ViewPacket.CODEC,(packet,context)->context.enqueueWork(()->clientView.accept(JSON.fromJson(packet.json(),GuiView.class))));
+        registrar.playToClient(TerritoryAtlas.Tile.TYPE,TerritoryAtlas.Tile.CODEC,(tile,context)->context.enqueueWork(()->TerritoryAtlas.receive.accept(tile)));
+        registrar.playToServer(TerritoryAtlas.Request.TYPE,TerritoryAtlas.Request.CODEC,(key,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)TerritoryAtlas.request(player,key);}));
         registrar.playToServer(JournalActions.Packet.TYPE,JournalActions.Packet.CODEC,(packet,context)->context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)JournalActions.handle(player,packet);}));
     }
     static void send(ServerPlayer player,boolean open){send(player,open,"");}
@@ -116,6 +118,7 @@ public final class GuiNetwork {
         if(f==null)return new GuiView(open,"","white","","",false,0,0,0,caps,settings,pages,policies,List.of(),truncated);
         for(String node:State.ADMIN)if(st.decision(f,null,id,node,false).allowed())caps.add(node);
         boolean owner=f.owner.equals(id);
+        TerritoryAtlas.advertise(player,settings);
         settings.put("factionId",f.id);settings.put("recruitment",f.recruitment);settings.put("visibility",f.visibility);
         settings.put("mapVisibility",Objects.toString(f.mapVisibility,"private"));settings.put("tag",f.tag);settings.put("motd",f.motd);
         settings.put("chat",BruzFactions.chat.contains(player.getUUID())?"faction":"global");

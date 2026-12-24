@@ -228,15 +228,20 @@ final class FactionScreen extends FactionPanel {
     }
     private double worldX(double x){return 16.0*(cx+(x-mapPixelX(cx))/cell);}
     private double worldZ(double z){return 16.0*(cz+(z-mapPixelZ(cz))/cell);}
+    final AtlasLayer atlas=new AtlasLayer();
+    @Override public void removed(){atlas.release();super.removed();}
     private void drawTerritory(GuiGraphics g,int mx,int my){
         text(g,dimension.startsWith("minecraft:")?dimension.substring(10):dimension,x1,39,leftW,GOLD);text(g,view.claimCount()+" chunks / "+view.claimLimit(),x2,39,rightW,TEXT);
-        mapFill(g,mapX,mapY,mapX+mapW,mapY+mapH,0xFF182627);
+        boolean terrain=mapW>0&&view.settings().containsKey("atlas."+dimension);
+        if(terrain)atlas.draw(g,dimension,mapX,mapY,mapW,mapH,cx,cz,cell);
+        else mapFill(g,mapX,mapY,mapX+mapW,mapY+mapH,0xFF182627);
+        int grid=terrain?(cell<5?0x26382B19:0x55382B19):0xFF344345;
         
-        for(int x=Math.floorMod(mapPixelX(0)-mapX,cell)+mapX;x<mapX+mapW;x+=cell)mapFill(g,x,mapY,x+1,mapY+mapH,0xFF344345);
-        for(int z=Math.floorMod(mapPixelZ(0)-mapY,cell)+mapY;z<mapY+mapH;z+=cell)mapFill(g,mapX,z,mapX+mapW,z+1,0xFF344345);
+        for(int x=Math.floorMod(mapPixelX(0)-mapX,cell)+mapX;x<mapX+mapW;x+=cell)mapFill(g,x,mapY,x+1,mapY+mapH,grid);
+        for(int z=Math.floorMod(mapPixelZ(0)-mapY,cell)+mapY;z<mapY+mapH;z+=cell)mapFill(g,mapX,z,mapX+mapW,z+1,grid);
         for(Row r:dimensionClaims()){
             int x=mapPixelX(coord(r,"x")),z=mapPixelZ(coord(r,"z"));if(x>=mapX+mapW||z>=mapY+mapH||x+cell<=mapX||z+cell<=mapY)continue;
-            mapFill(g,x,z,x+cell,z+cell,color(r));if(cell>3){mapFill(g,x,z,x+cell,z+1,0x552D1D13);mapFill(g,x,z,x+1,z+cell,0x552D1D13);}
+            mapFill(g,x,z,x+cell,z+cell,terrain?(color(r)&0xC0FFFFFF):color(r));if(cell>3){mapFill(g,x,z,x+cell,z+1,0x552D1D13);mapFill(g,x,z,x+1,z+cell,0x552D1D13);}
             if(selected.contains(r.ref())){mapFill(g,x,z,x+cell,z+cell,0x88FFCF44);mapFill(g,x,z,x+cell,z+1,0xFFFFE5A0);mapFill(g,x,z,x+1,z+cell,0xFFFFE5A0);mapFill(g,x+cell-1,z,x+cell,z+cell,0xFFFFE5A0);mapFill(g,x,z+cell-1,x+cell,z+cell,0xFFFFE5A0);}
         }
         if(dragging&&!treeDrag){int x=mapPixelX(Math.min(startX,lastX)),z=mapPixelZ(Math.min(startZ,lastZ)),w=(Math.abs(startX-lastX)+1)*cell,h=(Math.abs(startZ-lastZ)+1)*cell;mapFill(g,x,z,x+w,z+h,0x33F9BC3C);}
