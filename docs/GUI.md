@@ -1,6 +1,6 @@
 # Faction management UI — journal design
 
-The standalone native screen is separate from JourneyMap, which remains display-only. Open with /f, /f ui or the optional Open Factions key mapping under Controls > BruzFactions (unbound by default). /f help still shows text commands. No extra UI library.
+The standalone native screen is built into BruzFactions. Open with /f, /f ui or the optional Open Factions key mapping under Controls > BruzFactions (unbound by default). /f help still shows text commands. No extra UI library.
 
 ## Design direction
 
@@ -25,7 +25,7 @@ The first version uses explicit refresh plus refresh following UI actions. No ba
 - Create/join/leave a faction; check that the directory updates.
 - At GUI scales 1–4, test search, wheel scrolling, scrollbar dragging, keyboard navigation, dialogs and resizing.
 - Invite and assign ranks; verify non-owners cannot edit ranks or permissions.
-- Rename claim and assign group; JourneyMap updates but gains no interaction.
+- Rename a claim and assign a group; verify the native journal and territory atlas update.
 - Edit universal rule and verify inherited effective state; role and territory node state; edit existing wildcard and priority.
 - Check private claims are never present in outsiders' view packets.
 - Test command failures, stale state, server confirmation, logout, reconnect and payload size limits.

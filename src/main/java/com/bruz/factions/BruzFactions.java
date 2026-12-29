@@ -39,16 +39,15 @@ public final class BruzFactions {
     // A bounded cache of real-player protection results; never caches fake-player or turtle rules.
     private record AccessKey(State.Claim claim,UUID actor,String node){}
     private static final Map<AccessKey,Boolean> accessCache=new HashMap<>();
-    static long mapRevision;
     static boolean authorizedAnchorRemoval;
     static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), debug=new HashSet<>();
     public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);modBus.addListener(GuiNetwork::register);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
     void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)){e.accept(CLAIM_ITEM.get());e.accept(LARGE_CLAIM_ITEM.get());}}
     void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
     void stopping(ServerStoppingEvent e){if(store!=null)try{store.close();}catch(Exception ex){LOGGER.error("BruzFactions final save failed",ex);}}
-    void stopped(ServerStoppedEvent e){accessCache.clear();mapRevision=0;store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();FactionCommands.clear();ClaimMapBridge.clear();GuiNetwork.clear();}
+    void stopped(ServerStoppedEvent e){accessCache.clear();store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();FactionCommands.clear();GuiNetwork.clear();}
     void save(LevelEvent.Save e){if(e.getLevel() instanceof ServerLevel l&&l.dimension()==Level.OVERWORLD)flush();}
-    void tick(ServerTickEvent.Post e){if(store==null)return;accessCache.clear();Protection.tick(e.getServer());ClaimMapBridge.sync.accept(e.getServer());if(e.getServer().getTickCount()%200==0)try{store.savePeriodic();}catch(Exception ex){LOGGER.error("BruzFactions periodic save failed; will retry",ex);}}
+    void tick(ServerTickEvent.Post e){if(store==null)return;accessCache.clear();Protection.tick(e.getServer());if(e.getServer().getTickCount()%200==0)try{store.savePeriodic();}catch(Exception ex){LOGGER.error("BruzFactions periodic save failed; will retry",ex);}}
     static void flush(){if(store!=null)try{store.save();}catch(Exception e){LOGGER.error("BruzFactions save failed; state remains dirty",e);}}
     public static State state(){if(store==null)throw new IllegalStateException("Faction data unavailable");return store.state;}
     public static String dim(Level l){return l.dimension().location().toString();}
@@ -87,7 +86,7 @@ public final class BruzFactions {
         return allowed(actor,l,p,"block.break");
     }
     static void tell(Player p,String s){p.displayClientMessage(Component.literal("[Factions] "+s),false);}
-    public static void changed(String f,String actor,String category,String msg){state().log(f,actor,category,msg);store.dirty();accessCache.clear();FactionCommands.revision++;if(!category.equals("locations"))mapRevision++;}
+    public static void changed(String f,String actor,String category,String msg){state().log(f,actor,category,msg);store.dirty();accessCache.clear();FactionCommands.revision++;}
     public static final class Anchor extends Block {
         public Anchor(BlockBehaviour.Properties p){super(p);}
         @Override protected void onRemove(BlockState old,Level l,BlockPos pos,BlockState next,boolean moving){if(!old.is(next.getBlock())&&l instanceof ServerLevel&&store!=null){Protection.pending.add(new Protection.Pending((ServerLevel)l,pos.immutable()));}super.onRemove(old,l,pos,next,moving);}

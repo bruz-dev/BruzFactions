@@ -1,8 +1,8 @@
 # BruzFactions 0.1.0-alpha — source release
 
-Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. JourneyMap provides passive private-by-default seamless territory overlays; A native command-backed faction management UI is included as a first design iteration. JourneyMap remains display-only.
+Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. A native command-backed faction management UI includes a territory atlas; the local text map respects private-by-default claim visibility.
 
-**Status:** development source, not an installable mod JAR. The current dependency-independent model passed 84 regression checks in Java 21. The geometry suite previously passed 2,000 randomized layouts. The NeoForge/Brigadier/Gson adapters and Mixins have NOT been dependency-compiled or launched. No multiplayer or modpack integration test has been run. Do not deploy to a competitive SMP until the checklist in `docs/TESTING.md` passes. Some proposed permission nodes are extension points, not enforced game mechanics; see `docs/PROTECTION.md`.
+**Status:** development source, not an installable mod JAR. The current dependency-independent model passed 863 regression checks in Java 21. The NeoForge/Brigadier/Gson adapters and Mixins have NOT been dependency-compiled or launched. No multiplayer or modpack integration test has been run. Do not deploy to a competitive SMP until the checklist in `docs/TESTING.md` passes. Some proposed permission nodes are extension points, not enforced game mechanics; see `docs/PROTECTION.md`.
 
 ## Build and install
 
@@ -56,10 +56,10 @@ Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory
 - `src/main/resources` — original claim texture, native block/item models, recipe, loot table, tool/contraption tags, mod metadata.
 - `src/test` — offline Java-only tests.
 
-Read `docs/GUI.md`, `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/JOURNEYMAP.md`, `docs/TESTING.md` before deployment.
+Read `docs/GUI.md`, `docs/COMMANDS.md`, `docs/PROTECTION.md`, `docs/TESTING.md` before deployment.
 
 New factions seed explicit Everyone denies for territorial actions except waystone.use and waystone.arrive, and Members allows for all territorial nodes plus location.view. Existing faction rule sets are preserved; entity and item permission nodes are removed from all scopes. Waystone permissions are modeled but a dedicated Waystones integration is not implemented in this revision.
 
-Scaling: claim ownership is indexed by faction; membership and names update incrementally, and physical footprint operations inspect at most 25 chunks. Real-player permission checks use a bounded per-tick cache, invalidated on every mutation. JourneyMap updates rotate four players per tick and reuse visibility-filtered geometry; updates may take several seconds under load. Periodic saves serialize on the server thread, then write immutable compact JSON on one dedicated worker with no accumulating queue. World saves, backups, restores and shutdown wait for prior writes. Existing GUI snapshot limits remain. The standalone regression suite includes a 600-player / 15,000-chunk fixture; actual modpack load testing is still required.
+Scaling: claim ownership is indexed by faction; membership and names update incrementally, and physical footprint operations inspect at most 25 chunks. Real-player permission checks use a bounded per-tick cache, invalidated on every mutation. Periodic saves serialize on the server thread, then write immutable compact JSON on one dedicated worker with no accumulating queue. World saves, backups, restores and shutdown wait for prior writes. Existing GUI snapshot limits remain. The standalone regression suite includes a 600-player / 15,000-chunk fixture; actual modpack load testing is still required.
 
 Individual permissions are available under Members. Offline usernames bind to the actual UUID on first subsequent login; no player membership or prior server visit is required. Explicit territorial precedence is claim > group > global, irrespective of numeric priority. Global individual entries are owner-managed and do not grant faction administration.
