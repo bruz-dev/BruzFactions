@@ -4,9 +4,59 @@ import static com.bruz.factions.core.State.*;
 /** Standalone regression test suite: no Minecraft runtime or third-party test library. */
 public final class CoreTest {
     static int checks;
+    static void integrity() {
+        long minute = IntegrityLedger.MINUTE;
+        IntegrityLedger wall = new IntegrityLedger(new HashMap<>());
+        for (long p = 0; p < 100_000; ++p) wall.remaining(p,60,0);
+        check(wall.size()==0,"reads never allocate wounds");
+        check(!wall.hit(1,-1,70,0) && !wall.hit(2,60,0,0) && wall.size()==0,"bedrock and zero damage");
+        check(!wall.hit(-1,60,30,0) && !wall.hit(1,100,5,minute),"independent hits");
+        check(wall.remaining(-1,60,11*minute-1)==30,"ten idle minutes plus one full repair minute");
+        check(wall.remaining(-1,60,11*minute)==31 && wall.remaining(1,100,11*minute)==95,"individual clocks");
+        check(wall.remaining(-1,100,11*minute)==71,"replacement uses new max, carries damage");
+        check(wall.hit(-1,20,1,11*minute),"weaker replacement breaches");
+        check(wall.damage(-1,11*minute)==29,"cheap block cannot wash damage");
+        check(!wall.hit(-1,60,30,11*minute) && wall.remaining(-1,60,21*minute)==1,"clock resets");
+        check(wall.hit(-1,60,1,21*minute) && wall.remaining(-1,60,21*minute)==0,"exact breach");
+        check(wall.remaining(-1,60,32*minute)==1,"rebuild after breach");
+        var copy = new IntegrityLedger(new HashMap<>());
+        copy.restore(wall.snapshot());
+        check(Arrays.equals(copy.snapshot(),wall.snapshot()),"packed round trip");
+        check(copy.prune(91*minute,1)==1 && copy.size()==1,"bounded expiry");
+        check(copy.prune(91*minute,1)==1 && copy.size()==0,"no duplicate expiry entries");
+        rejected(()->copy.restore(new long[]{1,2}));
+        rejected(()->copy.restore(new long[]{1,0,0}));
+        for (int p=0;p<100_000;p++) copy.hit(p,300,1,1);
+        check(copy.size()==100_000 && copy.snapshot().length==300_000,"sparse stress, equal expiries");
+        check(copy.prune(11*minute,512)==0 && copy.prune(11*minute+1,512)==512,"expiry boundary");
+        RaidRules r = new RaidRules();
+        r.validate();
+        check(r.power("minecraft:tnt",null,null,true,false)==5,"TNT");
+        check(r.power("tacz:bullet",null,null,false,false)==0,"small arms");
+        check(r.power("tacz:bullet",null,null,true,false)==30,"explosive ammo");
+        check(r.power("createbigcannons:ap_autocannon",null,null,false,true)==1,"autocannon");
+        check(r.power("createbigcannons:shot",null,null,false,true)==30,"solid shot");
+        check(r.power("createbigcannons:he_shell",null,null,true,true)==50,"high explosive");
+        check(r.power("createbigcannons:ap_shell",null,null,false,true)==70,"siege");
+        check(r.power("cbc_at:rocket",null,null,false,true)==30,"rocket");
+        r.entities.put("tacz:bullet",3);
+        r.guns.put("pack:gun",2);
+        r.ammo.put("pack:round",0);
+        check(r.power("tacz:bullet","pack:gun","pack:round",true,false)==0,"ammo override can disable");
+        check(r.power("tacz:bullet","pack:gun",null,true,false)==2,"gun override");
+        check(r.power("tacz:bullet",null,null,false,false)==3,"entity override");
+        r.blocks.put("copycats:copycat_panel",110);
+        r.validate();
+        r.tags.put("invalid id",60);
+        rejected(r::validate);
+        r.tags.remove("invalid id");
+        r.damage.put("shell",-1);
+        rejected(r::validate);
+    }
     static void check(boolean b,String reason){checks++;if(!b)throw new AssertionError(reason);}
     static void rejected(Runnable r){checks++;try{r.run();throw new AssertionError("Expected rejection");}catch(IllegalArgumentException expected){}}
     public static void main(String[] args){
+        integrity();
         State s=new State();String a=id(),b=id(),c=id(),d=id();var f=s.create("Ironworks",a);var foreign=s.create("Market",c);
         rejected(()->s.create("ironworks",d));rejected(()->s.create("Other",a));rejected(()->s.join(f,b,false));f.invites.add(b);s.join(f,b,false);check(s.factionOf(b)==f,"membership index");check(!f.invites.contains(b),"invite consumed");
         check(s.decision(f,null,a,"claim.create",false).allowed(),"owner admin");check(!s.decision(f,null,b,"claim.create",false).allowed(),"default admin deny");check(s.decision(f,null,b,"block.break",false).allowed(),"member build default");check(!s.decision(f,null,c,"block.break",false).allowed(),"outsider deny");

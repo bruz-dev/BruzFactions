@@ -17,3 +17,4 @@ jobs:
       - run: bash scripts/test-core.sh
       - run: bash scripts/check-raid-apis.sh
       - run: bash gradlew --no-daemon build
+      - run: bash gradlew --no-daemon -PraidTests runGameTestServer

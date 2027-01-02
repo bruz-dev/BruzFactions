@@ -26,3 +26,14 @@ dependencies {
     compileOnly('maven.modrinth:nvQzSEkH:j3kLnyzH') { transitive = false } // Jade 15.11
     compileOnly('maven.modrinth:GWp4jCJj:bOiDu0LS') { transitive = false } // CBC 5.11.7
 }
+
+if (project.hasProperty('raidTests')) {
+    sourceSets.main.java.srcDir 'src/gameTest/java'
+    sourceSets.main.resources.srcDir 'src/gameTest/resources'
+    neoForge.runs {
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'bruzfactions'
+        }
+    }
+}
