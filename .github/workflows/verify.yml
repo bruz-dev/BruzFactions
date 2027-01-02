@@ -1,11 +1,19 @@
 name: Verify BruzFactions
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      extended:
+        description: Include additional pack content in the server test
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -17,6 +25,14 @@ jobs:
           cache: gradle
       - run: bash scripts/test-core.sh
       - run: bash scripts/check-raid-apis.sh
-      - run: python3 scripts/extended-fixture.py
+      - if: inputs.extended
+        run: python3 scripts/extended-fixture.py
       - run: bash gradlew --no-daemon build
-      - run: bash gradlew --no-daemon -PraidTests runGameTestServer
+      - name: Run and verify the modded GameTest server
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -o pipefail
+          bash gradlew --no-daemon -PraidTests runGameTestServer | tee build/raid-test.log
+          grep -F 'Verified Sable transfer and Simulated assembly denial' build/raid-test.log
+          grep -E 'All [1-9][0-9]* required tests passed' build/raid-test.log
