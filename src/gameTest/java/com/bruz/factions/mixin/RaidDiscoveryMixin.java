@@ -17,6 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class RaidDiscoveryMixin {
     @Inject(method="addGameTestMethods", at=@At("HEAD"), cancellable=true)
     private static void bruz$discover(AnnotationData data, Set<Method> methods, CallbackInfo ci) {
-        if (!data.clazz().getClassName().startsWith("com.bruz.factions.")) ci.cancel();
+        if (!"bruzfactions".equals(data.annotationData().get("value"))) ci.cancel();
     }
 }
