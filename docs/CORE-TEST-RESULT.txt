@@ -1,4 +1,3 @@
-PASS: 36 core regression checks
-PASS: Java syntax parsed for 11 source files (not dependency type checking)
-PASS: 9 JSON files parsed
-Full NeoForge build: NOT RUN (dependency downloads unavailable).
+Java 21 standalone core test suite (structural integrity branch)
+PASS: 898 core regression checks
+Run bash scripts/test-core.sh to reproduce. Consult the Verify BruzFactions workflow on the specific commit for dependency compilation and GameTest results.

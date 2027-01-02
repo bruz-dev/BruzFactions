@@ -31,7 +31,7 @@ The first version uses explicit refresh plus refresh following UI actions. No ba
 - Test command failures, stale state, server confirmation, logout, reconnect and payload size limits.
 - Confirm all prior environmental, turtle, and raid integration tests independently.
 
-The NeoForge 1.21.1 GUI and networking APIs were inspected, but the new Minecraft-dependent source has not been dependency-compiled or tested in a game. Do not treat this as a production-ready build.
+Client GUI and Jade display still require visual verification on the installed pack.
 
 - Verify the territory cursor reports horizontal world/block X/Z and chunk X/Z, including negative coordinates, and that the local player marker appears only in the matching dimension.
 

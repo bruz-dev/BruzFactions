@@ -14,13 +14,27 @@ import net.minecraft.world.level.storage.LevelResource;
 /** Atomic world-local storage. All access is on the server thread. */
 public final class Store {
     static final Gson JSON=new Gson(); // compact snapshots reduce disk bytes and serialization overhead
-    public static final class Config { public int claimLimit=128; public float blastMultiplier=2.0f; }
-    final Path dir,file; public State state; public Config config; boolean dirty;
+    public static final class Config { public int claimLimit=128;  }
+    final Path dir,file; public State state; public Config config; IntegrityRules integrity; boolean dirty;
     private final ExecutorService writer=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"BruzFactions-save");t.setDaemon(true);return t;});
     private Future<?> pending;
     Store(MinecraftServer server){dir=server.getWorldPath(LevelResource.ROOT).resolve("bruzfactions");file=dir.resolve("state.json");try{Files.createDirectories(dir);reloadConfig();state=Files.exists(file)?read(file):new State();if(!Files.exists(file))state.rebuild();}catch(Exception e){throw new IllegalStateException("BruzFactions could not load; refusing to start with empty protection data",e);}}
     static State read(Path path)throws IOException{JsonObject root=JsonParser.parseString(Files.readString(path)).getAsJsonObject();if(!root.has("schema")||root.get("schema").getAsInt()!=1||!root.has("factions")||!root.has("claims")||!root.has("players")||!root.has("audit"))throw new IOException("Invalid state schema");State s=JSON.fromJson(root,State.class);s.rebuild();return s;}
-    public void reloadConfig()throws IOException{Path p=dir.resolve("config.json");Config c=Files.exists(p)?JSON.fromJson(Files.readString(p),Config.class):new Config();if(c==null||c.claimLimit<0||c.claimLimit>100000||!Float.isFinite(c.blastMultiplier)||c.blastMultiplier<1||c.blastMultiplier>20)throw new IOException("Invalid config: claimLimit 0..100000; blastMultiplier 1..20");if(!Files.exists(p))write(p,JSON.toJson(c));config=c;}
+    public void reloadConfig() throws IOException {
+        Path p = dir.resolve("config.json"), si = dir.resolve("integrity.json");
+        Config c = Files.exists(p) ? JSON.fromJson(Files.readString(p), Config.class) : new Config();
+        if (c == null || c.claimLimit < 0 || c.claimLimit > 100000)
+            throw new IOException("Invalid claimLimit (0..100000)");
+        var rules = Files.exists(si) ? JSON.fromJson(Files.readString(si), com.bruz.factions.core.RaidRules.class)
+            : new com.bruz.factions.core.RaidRules();
+        IntegrityRules next;
+        try { next = new IntegrityRules(rules); }
+        catch (RuntimeException ex) { throw new IOException("Invalid integrity.json", ex); }
+        if (!Files.exists(p)) write(p, JSON.toJson(c));
+        if (!Files.exists(si)) write(si, new GsonBuilder().setPrettyPrinting().create().toJson(rules));
+        config = c;
+        integrity = next;
+    }
     static void write(Path p,String text)throws IOException{Files.createDirectories(p.getParent());Path tmp=Files.createTempFile(p.getParent(),".bruz-",".tmp");try{Files.writeString(tmp,text,StandardCharsets.UTF_8);try(var ch=java.nio.channels.FileChannel.open(tmp,StandardOpenOption.WRITE)){ch.force(true);}Files.move(tmp,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(tmp);}}
     public void dirty(){dirty=true;}
     private void awaitPending()throws IOException{

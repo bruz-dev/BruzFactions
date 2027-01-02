@@ -1,6 +1,6 @@
 # Protection implementation and limitations
 
-This is a development alpha, not an exploit-proof mod. All Minecraft/NeoForge hooks below are written against 1.21.1 mappings but remain unverified at runtime. Permission definitions do not imply enforcement of every gameplay path.
+This is a development alpha, not an exploit-proof mod. The test suite samples specific paths on 1.21.1. Permission definitions do not imply enforcement of every gameplay path.
 
 ## Implemented source paths
 
@@ -18,19 +18,19 @@ This is a development alpha, not an exploit-proof mod. All Minecraft/NeoForge ho
 | Vanilla pistons | Claim anchors immovable; affected source and destination chunks must allow environment.piston |
 | Vanilla hoppers | Both endpoints must allow environment.hopper for block hopper transfer |
 | Fluids | Both endpoints must allow environment.fluid for vanilla flow and fluid placement events |
-| Explosions | Redirect calculator resistance result during vanilla ray propagation; universal blast.resistance toggle and configurable multiplier; exact vanilla TNT/creeper affected-block filtering |
+| Explosions | Server SI for claimed targets, vanilla resistance unchanged. See [raids](INTEGRITY.md). |
 | Fire | Universal target checks in vanilla fire spread and burn-out methods |
 | Mob griefing | Vanilla mob position check, target-aware living destruction event and generic destroy hook |
-| CC:Tweaked turtles | Optional 1.119.0 command-dispatch hook checks source/target universal turtle nodes and actual fake-player block events, without owner lookup |
+| CC:Tweaked turtles | Optional 1.122.0 command-dispatch hook checks source/target universal turtle nodes and actual fake-player block events, without owner lookup |
 | Create anchor movement | `create:non_movable` data tag included; behavior against installed Create version not tested |
 
-Explosion scaling is not per-block persistent HP and introduces no scanning of a claim's blocks. Claim lookup is dimension map -> packed chunk key. The permission resolver searches only applicable subjects and at most three scopes. No forced chunk loads, no global per-tick claim scans. Management operations can enumerate faction claims and perform index rebuilds. Snapshot writes are synchronous and batched; large state sizes should be profiled with spark. No cached decision invalidation complexity in this alpha: decisions are resolved from current state on each protected operation.
+Claims use dimension and packed chunk indexes. SI records exist only at damaged positions. Permission policies resolve per target. Faction save snapshots are written asynchronously on the periodic path.
 
 ## Remaining limitations / extension points
 
-- **Create Aeronautics / Sable:** no direct sublevel ownership or coordinate-transform integration. World-coordinate protection is not reliable for moving sublevels. Assembly/disassembly may bypass events. The Create immovable tag is not a Sable guarantee. Do not advertise this as Sable-compatible protection yet.
-- **Create Big Cannons / TACZ:** only explosions that execute vanilla `Explosion.explode` receive the multiplier. Projectile penetration, custom explosion engines and direct block writes are not intercepted. Verify actual installed versions and build explicit compatibility adapters before public raiding.
-- **ComputerCraft / Create automation:** Turtle command hooks have been written for vanilla CC movement, digging, placement, attacks and item transfers. Fake-player and generic destruction calls are covered when they emit the relevant event or method. Direct writes, drills, deployers, remote peripherals, networked inventory capabilities, trains, contraptions, pipes and machine interfaces can bypass these hooks. Vanilla hopper hooks are not a universal item capability firewall.
+- **Create Aeronautics / Sable** — Project plot positions for territorial checks. Check assembled blocks and transformed landing positions. Test nested contraptions, splitting and third-party movement against the exact server build.
+- **Create Big Cannons / TaCZ** — See [SI coverage and limitations](INTEGRITY.md) for damage and projectile behavior.
+- **Automation** — Turtle commands, drill destruction and deployer activation are gated. Custom upgrades, inventories, pipes, trains, remote peripherals and custom direct writes need separate tests.
 - **Menus:** some complex menu operations require both permissions; custom mod menus, remote menus, special packets, double chests across boundaries and previously untracked inventories need verification. Do not treat `container.insert`/`extract` as universal security boundaries yet.
 - **Environment:** Vanilla fire and selected mob paths have hooks, but lightning/lava ignition, tree growth, falling-block, enderman boundary cases, wither, mob AI, projectile/entity damage, pressure-plate and redstone protection are not comprehensive. Use server gamerules/configs as needed until these paths are integrated. Disabling fire tick is a sensible temporary mitigation for an explosives-focused server.
 - **Administrative authority:** rank and permission modification is owner-only to prevent escalation. `rank.*` and `permission.modify` are present as reserved nodes for future delegation. Faction color is used for faction chat and map display; tags remain metadata.
@@ -48,15 +48,15 @@ Administrative catalog: `faction` (rename, configure), `member` (invite, kick, b
 
 ## Universal settings
 
-The default for environment.tnt and blast.resistance is allow; all other universal nodes default deny. These are evaluated without a player or rank, including for faction owners and operators. Most-specific scope wins. Wildcards are supported for setting rules. The former global creeper/boundary switches are no longer consulted. Old per-player automation and turtle rules remain in persisted data but no longer control those actions; reconfigure as universal policies.
+The default for environment.tnt is allow; all other universal nodes default deny. These are evaluated without a player or rank, including for faction owners and operators. Most-specific scope wins. Wildcards are supported for setting rules. The former global creeper/boundary switches are no longer consulted. Old per-player automation and turtle rules remain in persisted data but no longer control those actions; reconfigure as universal policies.
 
-- turtle.enter/dig/place/interact/transfer: vanilla CC:Tweaked command paths. Except movement, the origin and target are checked. Turtles can never mine physical anchors. Placement can also require turtle.interact for interactive blocks. Remote peripherals, custom turtle upgrades, direct writes and Sable sublevel coordinates are not secured by this hook.
+- turtle.enter/dig/place/interact/transfer: vanilla CC:Tweaked command paths. Except movement, the origin and target are checked. Turtles can never mine physical anchors. Placement can also require turtle.interact for interactive blocks. Remote peripherals, custom turtle upgrades, direct writes  are not secured by this hook.
 - automation.break/place/transfer/interact: generic actorless/fake-player hooks, not a full capability firewall.
 - environment.tnt/creeper: affected blocks of exact vanilla TNT entities (including TNT minecarts) and creepers. Not an entity-damage toggle.
 - environment.fire/fluid/piston/hopper/mob_griefing/farmland: vanilla hooks listed above, with the documented limitations. The default deny for hopper, piston and fluid operations applies even within owned chunks; explicitly opt in for industrial areas.
-- blast.resistance: applies the server multiplier during vanilla explosion propagation. Raid projectiles (RPGs, CBC shells) have no faction-controlled allow/deny permission; they remain subject to the multiplier where they use vanilla explosions. Direct custom projectile damage/penetration and custom explosion engines still need dedicated adapters, so they are not verified to respect resistance or remain raid-capable through every destruction path.
+- outside.assemble, outside.disassemble and outside.unknown_explosion govern unattributed movement and unclassified blasts. Defaults deny.
 
-All of these game hooks are source-level implementations; full NeoForge build and runtime tests remain outstanding.
+See [testing](TESTING.md) for runtime coverage.
 
 Baseline permissions are materialized for Everyone (territorial nodes), Members (territorial and administrative nodes), and faction Universal mechanics. One-time migration fills missing values without overwriting explicit allow/deny; custom roles and territories inherit on unset. This does not add enforcement hooks for previously reserved or partially integrated nodes.
 

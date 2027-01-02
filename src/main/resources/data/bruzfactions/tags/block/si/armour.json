@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:storage_blocks/netherite",
+      "required": false
+    },
+    {
+      "id": "#c:armour_blocks",
+      "required": false
+    },
+    {
+      "id": "#c:armor_blocks",
+      "required": false
+    },
+    {
+      "id": "#createbigcannons:armor_blocks",
+      "required": false
+    }
+  ]
+}

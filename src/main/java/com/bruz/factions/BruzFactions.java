@@ -34,6 +34,7 @@ public final class BruzFactions {
     public static final DeferredItem<BlockItem> CLAIM_ITEM=ITEMS.registerSimpleBlockItem("claimblock",CLAIM);
     public static final DeferredBlock<Block> LARGE_CLAIM=BLOCKS.register("large_claimblock",()->new Anchor(BlockBehaviour.Properties.of().strength(3f,6f).sound(SoundType.METAL).requiresCorrectToolForDrops().lightLevel(s->8).pushReaction(PushReaction.BLOCK)));
     public static final DeferredItem<BlockItem> LARGE_CLAIM_ITEM=ITEMS.registerSimpleBlockItem("large_claimblock",LARGE_CLAIM);
+    public static final DeferredItem<Item> METER=ITEMS.registerSimpleItem("integrity_meter",new Item.Properties().stacksTo(1));
     public static boolean isAnchor(BlockState state){return state.is(CLAIM.get())||state.is(LARGE_CLAIM.get());}
     public static boolean matchesAnchor(BlockState state,State.Claim c){return state.is(c.radius==2?LARGE_CLAIM.get():CLAIM.get());}
     // A bounded cache of real-player protection results; never caches fake-player or turtle rules.
@@ -42,19 +43,20 @@ public final class BruzFactions {
     static boolean authorizedAnchorRemoval;
     static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), debug=new HashSet<>();
     public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);modBus.addListener(GuiNetwork::register);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
-    void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)){e.accept(CLAIM_ITEM.get());e.accept(LARGE_CLAIM_ITEM.get());}}
+    void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)){e.accept(CLAIM_ITEM.get());e.accept(LARGE_CLAIM_ITEM.get());e.accept(METER.get());}}
     void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
     void stopping(ServerStoppingEvent e){if(store!=null)try{store.close();}catch(Exception ex){LOGGER.error("BruzFactions final save failed",ex);}}
-    void stopped(ServerStoppedEvent e){accessCache.clear();store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();FactionCommands.clear();GuiNetwork.clear();}
+    void stopped(ServerStoppedEvent e){accessCache.clear();store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();Integrity.endTick();FactionCommands.clear();GuiNetwork.clear();}
     void save(LevelEvent.Save e){if(e.getLevel() instanceof ServerLevel l&&l.dimension()==Level.OVERWORLD)flush();}
-    void tick(ServerTickEvent.Post e){if(store==null)return;accessCache.clear();Protection.tick(e.getServer());if(e.getServer().getTickCount()%200==0)try{store.savePeriodic();}catch(Exception ex){LOGGER.error("BruzFactions periodic save failed; will retry",ex);}}
+    void tick(ServerTickEvent.Post e){if(store==null)return;if(e.getServer().getTickCount()%20==0)e.getServer().getAllLevels().forEach(IntegrityData::prune);accessCache.clear();Protection.tick(e.getServer());Integrity.endTick();if(e.getServer().getTickCount()%200==0)try{store.savePeriodic();}catch(Exception ex){LOGGER.error("BruzFactions periodic save failed; will retry",ex);}}
     static void flush(){if(store!=null)try{store.save();}catch(Exception e){LOGGER.error("BruzFactions save failed; state remains dirty",e);}}
     public static State state(){if(store==null)throw new IllegalStateException("Faction data unavailable");return store.state;}
     public static String dim(Level l){return l.dimension().location().toString();}
-    public static State.Claim claim(Level l,BlockPos p){return store==null||!(l instanceof ServerLevel)?null:store.state.claim(dim(l),p.getX()>>4,p.getZ()>>4);}
+    public static State.Claim claim(Level l,BlockPos p){if(store==null||!(l instanceof ServerLevel))return null;
+        var world=Movement.world(l,p);
+        return store.state.claim(dim(l),world.getX()>>4,world.getZ()>>4);}
     public static boolean active(){return store!=null;}
-    public static float blastMultiplier(){return store==null?1:store.config.blastMultiplier;}
-    public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;if((a.getX()>>4)==(b.getX()>>4)&&(a.getZ()>>4)==(b.getZ()>>4))return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
+    public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
     public static boolean universal(Level l,BlockPos p,String node){
         var c=claim(l,p);return c==null||state().universalAllowed(c,node);
     }
