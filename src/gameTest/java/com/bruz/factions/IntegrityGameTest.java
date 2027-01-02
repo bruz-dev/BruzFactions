@@ -9,6 +9,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.*;
@@ -86,10 +92,89 @@ public final class IntegrityGameTest {
             helper.assertTrue(level.getBlockState(pos).isAir(),"Anchor breached");
             Protection.tick(level.getServer());
             helper.assertTrue(claim(level,pos)==null,"Breach releases claim");
+            state().addClaim(faction,dim(level),pos.getX(),pos.getY(),pos.getZ(),10);
+            breachDrops(helper,pos,faction);
         } finally {
             state().removeAnchor(dim(level),pos.getX(),pos.getY(),pos.getZ());
         }
         helper.succeed();
+    }
+
+    // The anchor test leaves a 100-HP scar at this position, so all of these
+    // replacements are already at zero SI. Disable TNT decay for deterministic loot.
+    private static void breachDrops(GameTestHelper helper, BlockPos pos, State.Faction faction) {
+        var level = helper.getLevel();
+        var decay = level.getGameRules().getRule(GameRules.RULE_TNT_EXPLOSION_DROP_DECAY);
+        var blockDrops = level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS);
+        boolean oldDecay = decay.get(), oldDrops = blockDrops.get();
+        decay.set(false,level.getServer());
+        blockDrops.set(true,level.getServer());
+        try {
+            level.setBlockAndUpdate(pos,Blocks.DIRT.defaultBlockState());
+            int dirt = countDrops(helper,pos,Items.DIRT);
+            blastAt(helper,pos);
+            helper.assertTrue(level.getBlockState(pos).isAir(),"Zero-HP dirt breached by TNT");
+            helper.assertTrue(countDrops(helper,pos,Items.DIRT)==dirt+1,"TNT with decay disabled drops the dirt once");
+
+            level.setBlockAndUpdate(pos,Blocks.CHEST.defaultBlockState());
+            var chest = (ChestBlockEntity)level.getBlockEntity(pos);
+            chest.setItem(0,new ItemStack(Items.DIAMOND,17));
+            State.setUniversal(faction,"environment.tnt","deny");
+            blastAt(helper,pos);
+            helper.assertTrue(level.getBlockState(pos).is(Blocks.CHEST) && chest.getItem(0).getCount()==17,
+                "Denied TNT preserves the chest and its contents");
+            helper.assertTrue(countDrops(helper,pos,Items.DIAMOND)==0,"Denied TNT does not spill contents");
+
+            State.setUniversal(faction,"environment.tnt","allow");
+            blastAt(helper,pos);
+            helper.assertTrue(level.getBlockState(pos).isAir(),"Zero-HP chest breached by TNT");
+            helper.assertTrue(countDrops(helper,pos,Items.DIAMOND)==17,"Explosion spills chest contents exactly once");
+            helper.assertTrue(countDrops(helper,pos,Items.CHEST)==1,"Explosion drops the chest exactly once");
+
+            level.setBlockAndUpdate(pos,Blocks.CHEST.defaultBlockState());
+            ((ChestBlockEntity)level.getBlockEntity(pos)).setItem(0,new ItemStack(Items.EMERALD,11));
+            var round = new PrimedTnt(level,0,0,0,null);
+            RaidWrites.tick(round,() -> {
+                Integrity.projectile(round,pos);
+                Integrity.projectile(round,pos);
+            });
+            helper.assertTrue(level.getBlockState(pos).isAir(),"Direct SI breach destroys chest");
+            helper.assertTrue(countDrops(helper,pos,Items.EMERALD)==11,"Direct breach spills contents exactly once");
+
+            level.setBlockAndUpdate(pos,Blocks.DIRT.defaultBlockState());
+            helper.assertTrue(!level.destroyBlock(pos,true),"SI destruction authorization cannot leak");
+            blockDrops.set(false,level.getServer());
+            // The old dirt drop can be destroyed by another explosion; clear it
+            // to make the gamerule assertion deterministic.
+            for (var item : level.getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(3),
+                    e -> e.getItem().is(Items.DIRT))) item.discard();
+            blastAt(helper,pos);
+            helper.assertTrue(level.getBlockState(pos).isAir(),"Disabled block drops do not prevent breach");
+            helper.assertTrue(countDrops(helper,pos,Items.DIRT)==0,"Explosion honors doTileDrops");
+
+            blockDrops.set(true,level.getServer());
+            level.setBlockAndUpdate(pos,Blocks.TNT.defaultBlockState());
+            blastAt(helper,pos);
+            helper.assertTrue(level.getBlockState(pos).isAir(),"TNT block breached by blast");
+            var primed = level.getEntitiesOfClass(PrimedTnt.class,new AABB(pos).inflate(3));
+            helper.assertTrue(primed.size()==1,"TNT breach primes exactly one charge");
+            helper.assertTrue(countDrops(helper,pos,Items.TNT)==0,"Primed TNT does not drop a block item");
+            primed.forEach(PrimedTnt::discard);
+        } finally {
+            decay.set(oldDecay,level.getServer());
+            blockDrops.set(oldDrops,level.getServer());
+        }
+    }
+
+    private static void blastAt(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
+        var tnt = new PrimedTnt(level,pos.getX()+0.5,pos.getY()+1.1,pos.getZ()+0.5,null);
+        level.explode(tnt,tnt.getX(),tnt.getY(),tnt.getZ(),4,Level.ExplosionInteraction.TNT);
+    }
+
+    private static int countDrops(GameTestHelper helper, BlockPos pos, Item item) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(3),
+            e -> e.getItem().is(item)).stream().mapToInt(e -> e.getItem().getCount()).sum();
     }
 
     private static void integration(GameTestHelper helper, BlockPos pos) {

@@ -5,6 +5,7 @@
 - `bash scripts/test-core.sh` runs the Java 21 core suite, including a 100,000-position expiry fixture.
 - `bash gradlew build` compiles against the optional APIs and runs the core suite.
 - `bash gradlew -PraidTests runGameTestServer` runs a disposable game server under build/raidServer. Use a clean build directory for the standalone fixture. Run `bash scripts/check-raid-apis.sh` first for the pinned raid mods. This downloads third-party JARs for testing only.
+- The SI GameTest also checks no-decay TNT dirt loot, denied and successful chest breaches, direct projectile inventory drops, scoped destruction authorization, disabled block drops and TNT chain priming. Compare decay-enabled blasts against wilderness separately; random drop counts need not match blast for blast.
 - Check the server log for a nonzero test count and successful completion. Client rendering, multiplayer, long-lived worlds and the full mod list need separate testing.
 
 ## Required before multiplayer use

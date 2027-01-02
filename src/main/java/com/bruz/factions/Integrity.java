@@ -6,9 +6,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import java.util.*;
+import java.util.function.BiConsumer;
 import static com.bruz.factions.BruzFactions.*;
 
 /** All SI decisions and world writes run on the server thread. */
@@ -53,7 +57,7 @@ public final class Integrity {
         return rules.power(id(source), null, null, explosion, cannon);
     }
 
-    /** Returns true only when SI actually opened the position. */
+    /** Debit SI once, then let the caller run the appropriate native destruction path. */
     private static boolean strike(ServerLevel level, BlockPos pos, Entity source, int amount) {
         if (amount <= 0 || !level.hasChunkAt(pos)) return false;
         var state = level.getBlockState(pos);
@@ -65,9 +69,7 @@ public final class Integrity {
         IntegrityData data = IntegrityData.get(level);
         boolean breached = data.wounds.hit(key,maximum,amount,level.getGameTime());
         data.setDirty();
-        if (!breached) return false;
-        // No drops or second explosion callback. Preserve waterlogged fluid and anchor onRemove.
-        return RaidWrites.breach(level,pos);
+        return breached;
     }
 
     public static boolean protectedAt(Level level, BlockPos pos) {
@@ -75,12 +77,14 @@ public final class Integrity {
     }
 
     public static boolean cannon(Entity round, BlockPos pos) {
-        return strike((ServerLevel)round.level(),pos,round,power(round,false,true));
+        ServerLevel level = (ServerLevel)round.level();
+        return strike(level,pos,round,power(round,false,true)) && RaidWrites.breach(level,pos,round);
     }
 
     public static void projectile(Entity round, BlockPos pos) {
-        if (round.level() instanceof ServerLevel level && active() && claim(level,pos) != null)
-            strike(level,pos,round,power(round,false,false));
+        if (round.level() instanceof ServerLevel level && active() && claim(level,pos) != null &&
+            strike(level,pos,round,power(round,false,false)))
+            RaidWrites.breach(level,pos,round);
     }
 
     private static String permission(Entity source) {
@@ -102,15 +106,31 @@ public final class Integrity {
             targets.add(pos.asLong());
             return true;
         });
-        if (!blast.bruz$damagesBlocks()) return;
+        if (!blast.bruz$damagesBlocks()) {
+            targets.clear();
+            return;
+        }
         Entity source = explosion.getDirectSourceEntity();
         int amount = power(source,true,false);
         String node = permission(source);
+        // Claimed positions stay out of the vanilla/modded finalization list. Run the
+        // same block-level explosion callback exactly once on each successful breach,
+        // even for resistant ray contacts that vanilla would not add to that list.
+        List<Map.Entry<BlockPos,ItemStack>> drops = new ArrayList<>();
+        BiConsumer<ItemStack,BlockPos> collect = (stack,pos) -> drops.add(Map.entry(pos.immutable(),stack));
         for (var it = targets.iterator(); it.hasNext();) {
             BlockPos p = BlockPos.of(it.nextLong());
             var c = claim(level,p);
-            if (c != null && (node == null || state().universalAllowed(c,node))) strike(level,p,source,amount);
+            if (c != null && (node == null || state().universalAllowed(c,node)) &&
+                strike(level,p,source,amount)) {
+                BlockState block = level.getBlockState(p);
+                RaidWrites.explode(level,p,block,explosion,collect);
+            }
         }
         targets.clear();
+        // The callback already applied the explosion's loot context and decay. Do
+        // not independently drop a block item or extract a block entity's inventory.
+        for (var drop : drops)
+            Block.popResource(level,drop.getKey(),drop.getValue());
     }
 }
