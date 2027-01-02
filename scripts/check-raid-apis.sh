@@ -24,3 +24,7 @@ javap -classpath '*' -c -p dev.simulated_team.simulated.util.SimAssemblyHelper |
 javap -classpath '*' -p dev.simulated_team.simulated.util.assembly.SimAssemblyException
 javap -classpath '*' -p dev.simulated_team.simulated.util.assembly.SimAssemblyContraption
 javap -classpath '*' -p dev.simulated_team.simulated.content.blocks.physics_assembler.PhysicsAssemblerBlockEntity
+javap -classpath '*' -p -c dev.simulated_team.simulated.util.SimAssemblyHelper | sed -n '12,157p'
+for mod in create sable tacz cbc-advanced-technology; do
+    curl -fsSL --retry 2 "https://api.modrinth.com/v2/project/$mod/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D" | jq -r '.[:5][]|[.project_id,.id,.version_number]|@tsv' || true
+done
