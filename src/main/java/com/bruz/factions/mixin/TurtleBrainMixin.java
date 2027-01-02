@@ -39,7 +39,7 @@ public abstract class TurtleBrainMixin {
             // Movement may leave a denied area, but may not enter another denied chunk.
             if(!BruzFactions.universal(level,target,action)||(!action.equals("turtle.enter")&&!BruzFactions.universal(level,origin,action)))
                 return TurtleCommandResult.failure("Faction territory denies "+action);
-            if(action.equals("turtle.dig")&&level.getBlockState(target).is(BruzFactions.CLAIM.get()))
+            if(action.equals("turtle.dig")&&BruzFactions.isAnchor(level.getBlockState(target)))
                 return TurtleCommandResult.failure("Claim anchors cannot be mined by turtles");
             String previous=TurtlePolicy.enter(action);
             try{return command.execute(turtle);}finally{TurtlePolicy.exit(previous);}

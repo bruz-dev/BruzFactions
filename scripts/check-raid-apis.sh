@@ -15,16 +15,19 @@ fetch() {
 }
 fetch create-aeronautics demX2roU
 unzip -q -j create-aeronautics.jar '*.jar'
-ls -1
-for jar in *.jar; do
-    jar tf "$jar" | grep -E '(Assembly|Disassembl|Assembler).*class$' || true
+javap -classpath '*' -p -c dev.simulated_team.simulated.util.SimAssemblyHelper > sim.txt
+grep -F 'assembleFromSingleBlock(' sim.txt
+grep -F 'disassembleSubLevel(' sim.txt
+grep -F 'SubLevelAssemblyHelper.moveBlocks:' sim.txt
+grep -F 'SubLevelAssemblyHelper.assembleBlocks:' sim.txt
+test "$(grep -c 'Method disassembleAndAddCreateContraptions:' sim.txt)" -ge 2
+fetch create UjX6dr61
+fetch sable vmXpTRHT
+fetch create-big-cannons bOiDu0LS
+for file in *.jar; do
+    echo "$file"
+    unzip -p "$file" META-INF/neoforge.mods.toml 2>/dev/null | grep -E '(modId|versionRange|type) *=' || true
 done
-javap -classpath '*' -p dev.simulated_team.simulated.util.SimAssemblyHelper
-javap -classpath '*' -c -p dev.simulated_team.simulated.util.SimAssemblyHelper | grep -E 'public static|invoke.*(Transform|Assembly|Disassembl|moveBlocks|addSplit|BlockPos|[Cc]ontraption|removeSubLevel)|astore +[0-9]+$'
-javap -classpath '*' -p dev.simulated_team.simulated.util.assembly.SimAssemblyException
-javap -classpath '*' -p dev.simulated_team.simulated.util.assembly.SimAssemblyContraption
-javap -classpath '*' -p dev.simulated_team.simulated.content.blocks.physics_assembler.PhysicsAssemblerBlockEntity
-javap -classpath '*' -p -c dev.simulated_team.simulated.util.SimAssemblyHelper | sed -n '12,157p'
-for mod in create sable tacz cbc-advanced-technology; do
-    curl -fsSL --retry 2 "https://api.modrinth.com/v2/project/$mod/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D" | jq -r '.[:5][]|[.project_id,.id,.version_number]|@tsv' || true
+for mod in ritchies-projectile-library veil tacz-1.21.1 timeless-and-classics-zero; do
+    curl -fsSL --retry 2 "https://api.modrinth.com/v2/project/$mod/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D" | jq -r '.[:8][]|[.project_id,.id,.version_number]|@tsv' || true
 done

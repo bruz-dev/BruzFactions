@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class FireMixin {
     @Inject(method="checkBurnOut",at=@At("HEAD"),cancellable=true)
     private void bruz$burn(Level level,BlockPos pos,int chance,RandomSource random,int age,Direction face,CallbackInfo ci){
-        if(level.getBlockState(pos).is(BruzFactions.CLAIM.get())||!BruzFactions.universal(level,pos,"environment.fire"))ci.cancel();
+        if(BruzFactions.isAnchor(level.getBlockState(pos))||!BruzFactions.universal(level,pos,"environment.fire"))ci.cancel();
     }
     @Inject(method="getIgniteOdds(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)I",at=@At("HEAD"),cancellable=true)
     private void bruz$spread(LevelReader reader,BlockPos pos,CallbackInfoReturnable<Integer> ci){

@@ -52,9 +52,11 @@ public final class BruzFactions {
     static void flush(){if(store!=null)try{store.save();}catch(Exception e){LOGGER.error("BruzFactions save failed; state remains dirty",e);}}
     public static State state(){if(store==null)throw new IllegalStateException("Faction data unavailable");return store.state;}
     public static String dim(Level l){return l.dimension().location().toString();}
-    public static State.Claim claim(Level l,BlockPos p){return store==null||!(l instanceof ServerLevel)?null:store.state.claim(dim(l),p.getX()>>4,p.getZ()>>4);}
+    public static State.Claim claim(Level l,BlockPos p){if(store==null||!(l instanceof ServerLevel))return null;
+        var world=Movement.world(l,p);
+        return store.state.claim(dim(l),world.getX()>>4,world.getZ()>>4);}
     public static boolean active(){return store!=null;}
-    public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;if((a.getX()>>4)==(b.getX()>>4)&&(a.getZ()>>4)==(b.getZ()>>4))return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
+    public static boolean boundary(Level l,BlockPos a,BlockPos b){if(!(l instanceof ServerLevel)||store==null)return false;var x=claim(l,a);var y=claim(l,b);return !Objects.equals(x==null?null:x.faction,y==null?null:y.faction);}
     public static boolean universal(Level l,BlockPos p,String node){
         var c=claim(l,p);return c==null||state().universalAllowed(c,node);
     }

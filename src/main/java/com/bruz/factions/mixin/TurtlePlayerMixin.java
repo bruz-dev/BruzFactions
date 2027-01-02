@@ -17,6 +17,6 @@ public abstract class TurtlePlayerMixin {
     @Inject(method="isBlockProtected",at=@At("HEAD"),cancellable=true,remap=false)
     private void bruz$territory(ServerLevel level,BlockPos pos,CallbackInfoReturnable<Boolean> ci){
         String action=TurtlePolicy.current();
-        if(action!=null&&(!BruzFactions.universal(level,pos,action)||level.getBlockState(pos).is(BruzFactions.CLAIM.get())))ci.setReturnValue(true);
+        if(action!=null&&(!BruzFactions.universal(level,pos,action)||BruzFactions.isAnchor(level.getBlockState(pos))))ci.setReturnValue(true);
     }
 }
