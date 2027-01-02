@@ -1,4 +1,4 @@
-# BruzFactions 0.2.0-alpha — source release
+# BruzFactions 0.2.1-alpha — source release
 
 Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. A native command-backed faction management UI includes a territory atlas; the local text map respects private-by-default claim visibility.
 
@@ -8,8 +8,8 @@ Native NeoForge factions, physical chunk claims and industrial logistics for Min
 
 1. Use JDK 21. The repository includes the Gradle 8.10 wrapper.
 2. Run `bash gradlew clean build` (Windows `gradlew.bat clean build`). The first run downloads the toolchain dependencies.
-3. Use `build/libs/bruzfactions-0.2.0-alpha.jar`. Only build with `-PraidTests` on a disposable GameTest instance.
-4. Use the built JAR on both the server and every client (custom registered block/item). First test on a new disposable world with NeoForge alone, then with your entire pack. Never put the ZIP in the mods directory.
+3. Use `build/libs/bruzfactions-0.2.1-alpha.jar`. Only build with `-PraidTests` on a disposable GameTest instance.
+4. Alternatively download the verified installable JAR ZIP from the latest successful [GitHub Actions build](https://github.com/bruz-dev/BruzFactions/actions/workflows/verify.yml) on `master`, extract the JAR and check its supplied SHA-256. Remove previous BruzFactions JARs (especially `bruzfactions-0.2.0-alpha.jar`) from the instance's `mods` folder. The new filename and the `BruzFactions 0.2.1-alpha using native SI raid adapters` startup log prove the new version is loaded. Fully restart Minecraft for singleplayer; for multiplayer use the same JAR on the server and every client (custom registered block/item). First test on a new disposable world with NeoForge alone, then with your entire pack. Never put the ZIP in the mods directory.
 5. Keep KubeJS for recipes and progression, but **disable the old faction commands, faction event handlers, faction data startup script and old claim block registration** on both server and clients. The old block ID is `kubejs:claimblock`; the new one is `bruzfactions:claimblock`. These are not automatically remapped. Back up the existing world and KubeJS directory before changing registrations. Existing faction data and old claim blocks require an explicit migration; no migration is supplied. For a new server this is not an issue.
 
 Official references used to check target API signatures and build layout: [NeoForge 1.21.1 ModDevGradle MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle), [NeoForge 1.21.1 Javadocs](https://lexxie.dev/neoforge/1.21.1/), [Minecraft 1.21.1 mappings](https://mappings.dev/1.21.1/). The source project is independently written; the claim-block texture is reused from the supplied KubeJS project.

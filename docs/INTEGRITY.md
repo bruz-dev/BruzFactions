@@ -1,6 +1,6 @@
 # Structural integrity in claims
 
-BruzFactions 0.2.0-alpha applies SI to raid damage **inside active claims**. Wilderness retains the installed mods' normal behavior. Players with build authority can still mine. Denied mining never deals SI damage. Neither the old blast multiplier nor the blast permission controls raids. Existing config files can retain the obsolete key, which is ignored. Loading a faction removes stale blast rules.
+BruzFactions 0.2.1-alpha applies SI to raid damage **inside active claims**. Wilderness retains the installed mods' normal behavior. Players with build authority can still mine. Denied mining never deals SI damage. Neither the old blast multiplier nor the blast permission controls raids. Existing config files can retain the obsolete key, which is ignored. Loading a faction removes stale blast rules.
 
 ## Inspect a block
 

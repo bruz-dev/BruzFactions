@@ -9,6 +9,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -46,24 +48,30 @@ public final class IntegrityGameTest {
                 var shot = type.create(level);
                 shot.setPos(target.getCenter().add(-2,0,0));
                 shot.setDeltaMovement(20,0,0);
-                shot.tick();
+                helper.assertTrue(level.addFreshEntity(shot),"Spawn CBC shot");
+                level.tickNonPassenger(shot);
                 helper.assertTrue(Integrity.describe(level,target).contains("30 / 60"),"CBC impact stops at wall");
-                shot.tick();
+                level.tickNonPassenger(shot);
                 helper.assertTrue(!shot.isRemoved() && ((rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile)shot).isInGround(),
                     "CBC non-shattered shot lodges instead of disappearing");
                 shot.discard();
+                LOGGER.info("Verified spawned CBC shot survived and lodged via ServerLevel tick");
                 var auto = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("createbigcannons:ap_autocannon")).create(level);
                 auto.setPos(target.getCenter().add(-2,0,0));
                 auto.setDeltaMovement(20,0,0);
-                auto.tick();
+                helper.assertTrue(level.addFreshEntity(auto),"Spawn autocannon round");
+                level.tickNonPassenger(auto);
                 helper.assertTrue(Integrity.describe(level,target).contains("29 / 60"),"Autocannon impact debited once");
+                auto.discard();
                 level.setBlockAndUpdate(target,Blocks.OBSIDIAN.defaultBlockState());
                 var rocket = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("cbc_at:he_rocket")).create(level);
                 rocket.setPos(target.getCenter().add(-2,0,0));
                 rocket.setDeltaMovement(20,0,0);
-                RaidWrites.tick(rocket,rocket::tick);
+                helper.assertTrue(level.addFreshEntity(rocket),"Spawn CBC AT rocket");
+                level.tickNonPassenger(rocket);
                 helper.assertTrue(Integrity.describe(level,target).contains("239 / 300"),
                     "CBC AT rocket after 31 prior damage: " + Integrity.describe(level,target));
+                rocket.discard();
                 level.removeBlock(target,false);
                 integration(helper,pos.below());
                 launcherBlasts(helper,pos);
@@ -183,52 +191,67 @@ public final class IntegrityGameTest {
             e -> e.getItem().is(item)).stream().mapToInt(e -> e.getItem().getCount()).sum();
     }
 
-    // Use actual TaCZ hit handling rather than a fabricated vanilla explosion.
-    // Fresh test walls are away from the other fixtures, in the same claimed chunk.
+    // Load actual TaCZ gun data, build the real gun and its attachment cache,
+    // construct the native projectile with its normal constructor, and spawn/tick
+    // it through ServerLevel. No fabricated explosion fields or BlockHitResult.
     private static void launcherBlasts(GameTestHelper helper, BlockPos pos) {
-        var level = helper.getLevel();
         var enabled = com.tacz.guns.config.common.AmmoConfig.EXPLOSIVE_AMMO_DESTROYS_BLOCK;
         boolean old = enabled.get();
         try {
             enabled.set(true);
             var wall = new BlockPos((pos.getX() & ~15)+8,pos.getY()+12,(pos.getZ() & ~15)+8);
-            launcherBlast(helper,wall,"rpg7",3,true,270);
-            launcherBlast(helper,wall.above(9),"m320",6,false,270);
+            launcherBlast(helper,wall,"rpg7",1,270);
+            launcherBlast(helper,wall.above(9),"m320",-1,270);
             enabled.set(false);
-            launcherBlast(helper,wall.above(18),"m320",6,false,300);
-            LOGGER.info("Verified RPG-7 and M320 blast-ray SI and disabled terrain damage");
+            launcherBlast(helper,wall.above(18),"m320",1,300);
+            LOGGER.info("Verified spawned RPG-7 and M320 actual gun data and ServerLevel tick, both impact faces, terrain toggle");
         } finally {
             enabled.set(old);
         }
     }
 
     private static void launcherBlast(GameTestHelper helper, BlockPos target, String gun,
-            float radius, boolean destroy, int expected) {
+            int direction, int expected) {
         var level = helper.getLevel();
         for (int y=-1;y<=1;y++) for (int z=-1;z<=1;z++)
             level.setBlockAndUpdate(target.offset(0,y,z),Blocks.OBSIDIAN.defaultBlockState());
-        var bullet = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tacz:bullet")).create(level);
-        var hit = new BlockHitResult(target.getCenter().add(-0.5,0,0),Direction.WEST,target,false);
-        bullet.setPos(target.getCenter().add(-2,0,0));
+        var gunId = ResourceLocation.parse("tacz:"+gun);
+        var index = com.tacz.guns.api.TimelessAPI.getCommonGunIndex(gunId).orElseThrow();
+        var gunData = index.getGunData();
+        var bulletData = index.getBulletData();
+        var stack = com.tacz.guns.api.item.builder.GunItemBuilder.create().setId(gunId)
+            .setFireMode(com.tacz.guns.api.item.gun.FireMode.SEMI).setAmmoCount(1).build();
+        helper.assertTrue(!stack.isEmpty(),gun+" is a real loaded gun");
+        var shooter = EntityType.ZOMBIE.create(level);
+        shooter.setNoAi(true);
+        shooter.setInvulnerable(true);
+        shooter.setPos(target.getCenter().add(-direction*2.0,-shooter.getEyeHeight(),0));
+        shooter.xOld=shooter.getX(); shooter.yOld=shooter.getY(); shooter.zOld=shooter.getZ();
+        shooter.setItemSlot(EquipmentSlot.MAINHAND,stack);
+        helper.assertTrue(level.addFreshEntity(shooter),"Spawn TaCZ gun operator");
+        var operator = com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(shooter);
+        var cache = new com.tacz.guns.resource.modifier.AttachmentCacheProperty();
+        cache.eval(stack,gunData);
+        operator.updateCacheProperty(cache);
+        var bullet = new com.tacz.guns.entity.EntityKineticBullet(level,shooter,stack,gunData.getAmmoId(),
+            gunId,false,gunData,bulletData);
         try {
-            setBulletField(bullet,"gunId",ResourceLocation.parse("tacz:"+gun));
-            setBulletField(bullet,"explosion",true);
-            setBulletField(bullet,"explosionRadius",radius);
-            setBulletField(bullet,"explosionDestroyBlock",destroy);
-            var method = bullet.getClass().getDeclaredMethod("onHitBlock",BlockHitResult.class,Vec3.class,Vec3.class);
-            method.setAccessible(true);
-            RaidWrites.tick(bullet,() -> {
-                try { method.invoke(bullet,hit,bullet.position(),hit.getLocation()); }
-                catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
-            });
+            helper.assertTrue(((Integrity.Ammo)bullet).bruz$explosive(),gun+" uses the native explosive round");
+            float speed = cache.getCache(com.tacz.guns.api.GunProperties.AMMO_SPEED) *
+                com.tacz.guns.config.common.AmmoConfig.GLOBAL_BULLET_SPEED_MODIFIER.get().floatValue()/20f;
+            // Deterministic aim without random inaccuracy, at the actual configured speed.
+            bullet.shoot(0,direction==1?-90:90,speed,new org.joml.Vector2d());
+            helper.assertTrue(level.addFreshEntity(bullet),"Spawn "+gun+" round");
+            for (int i=0;i<5&&!bullet.isRemoved();i++) level.tickNonPassenger(bullet);
+            helper.assertTrue(bullet.isRemoved(),gun+" completed its native impact");
             helper.assertTrue(Integrity.describe(level,target).contains(expected+" / 300"),
                 gun+" direct contact debited exactly once: "+Integrity.describe(level,target));
             helper.assertTrue(Integrity.describe(level,target.above()).contains(expected+" / 300"),
                 gun+" adjacent contact: "+Integrity.describe(level,target.above()));
             helper.assertTrue(level.getBlockState(target).is(Blocks.OBSIDIAN),"Surviving SI keeps wall intact");
-        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
-        finally {
+        } finally {
             bullet.discard();
+            shooter.discard();
             for (int y=-1;y<=1;y++) for (int z=-1;z<=1;z++) level.removeBlock(target.offset(0,y,z),false);
         }
     }
@@ -255,10 +278,11 @@ public final class IntegrityGameTest {
                 shell.getClass().getMethod("setFuze",ItemStack.class).invoke(shell,new ItemStack(fuze));
                 shell.setPos(target.getCenter().add(-2,0,0));
                 shell.setDeltaMovement(20,0,0);
-                RaidWrites.tick(shell,shell::tick);
+                helper.assertTrue(level.addFreshEntity(shell),"Spawn HE shell with native impact fuze");
+                level.tickNonPassenger(shell);
                 helper.assertTrue(Integrity.describe(level,target).contains("10 / 60"),"HE contact and blast debit once");
                 helper.assertTrue(level.getBlockState(neighbour).isAir(),"Armed HE shell breaches nearby glass");
-                RaidWrites.tick(shell,shell::tick);
+                level.tickNonPassenger(shell);
                 helper.assertTrue(shell.isRemoved(),"Impact-fuzed HE shell detonated rather than lodging");
                 LOGGER.info("Verified CBC impact-fuzed HE shell explosion and adjacent breach");
             } finally { set.invoke(chance,old); }
@@ -268,13 +292,6 @@ public final class IntegrityGameTest {
             level.removeBlock(target,false);
             level.removeBlock(neighbour,false);
         }
-    }
-
-    private static void setBulletField(net.minecraft.world.entity.Entity bullet, String name, Object value)
-            throws ReflectiveOperationException {
-        var field = bullet.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(bullet,value);
     }
 
     private static void integration(GameTestHelper helper, BlockPos pos) {

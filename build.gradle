@@ -1,6 +1,6 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.150' }
 group = 'com.bruz.factions'
-version = '0.2.0-alpha'
+version = '0.2.1-alpha'
 base { archivesName = 'bruzfactions' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 neoForge {
@@ -9,6 +9,20 @@ neoForge {
     mods { bruzfactions { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Keep the filename, mod metadata and JAR provenance consistent.
+tasks.named('processResources') {
+    inputs.property 'mod_version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand mod_version: project.version
+    }
+}
+tasks.named('jar') {
+    manifest.attributes(
+        'Implementation-Version': project.version,
+        'BruzFactions-Revision': providers.environmentVariable('GITHUB_SHA').getOrElse('local')
+    )
+}
 tasks.register('coreTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

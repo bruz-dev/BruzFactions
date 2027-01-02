@@ -44,7 +44,14 @@ public final class BruzFactions {
     static Store store; static MinecraftServer server; static final Set<UUID> bypass=new HashSet<>(), chat=new HashSet<>(), debug=new HashSet<>();
     public BruzFactions(IEventBus modBus){BLOCKS.register(modBus);ITEMS.register(modBus);modBus.addListener(this::creative);modBus.addListener(GuiNetwork::register);var bus=NeoForge.EVENT_BUS;bus.addListener(this::starting);bus.addListener(this::stopping);bus.addListener(this::stopped);bus.addListener(this::tick);bus.addListener(this::save);bus.register(Protection.class);bus.register(FactionCommands.class);}
     void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)){e.accept(CLAIM_ITEM.get());e.accept(LARGE_CLAIM_ITEM.get());e.accept(METER.get());}}
-    void starting(ServerStartingEvent e){server=e.getServer();store=new Store(server);}
+    void starting(ServerStartingEvent e){
+        server=e.getServer();
+        store=new Store(server);
+        var modList=net.neoforged.fml.ModList.get();
+        var version=modList.getModContainerById(ID).map(c->c.getModInfo().getVersion().toString()).orElse("unknown");
+        LOGGER.info("BruzFactions {} using native SI raid adapters (TaCZ loaded: {}, CBC loaded: {})",
+            version,modList.isLoaded("tacz"),modList.isLoaded("createbigcannons"));
+    }
     void stopping(ServerStoppingEvent e){if(store!=null)try{store.close();}catch(Exception ex){LOGGER.error("BruzFactions final save failed",ex);}}
     void stopped(ServerStoppedEvent e){accessCache.clear();store=null;server=null;bypass.clear();chat.clear();debug.clear();Protection.clear();Integrity.endTick();FactionCommands.clear();GuiNetwork.clear();}
     void save(LevelEvent.Save e){if(e.getLevel() instanceof ServerLevel l&&l.dimension()==Level.OVERWORLD)flush();}
