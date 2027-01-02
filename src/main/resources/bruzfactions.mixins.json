@@ -15,6 +15,7 @@
     "ContraptionMixin",
     "ContraptionEntityMixin",
     "SimAssemblyMixin",
+    "SableMoveMixin",
     "HopperMixin",
     "FluidMixin",
     "DestroyMixin",

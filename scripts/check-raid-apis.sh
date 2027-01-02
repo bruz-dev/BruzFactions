@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Download the pinned integration fixture into the disposable GameTest directory only.
 cd "$(dirname "$0")/.."
+root="$PWD"
 dest="$PWD/build/raidServer/mods"
 set -euo pipefail
 temp=$(mktemp -d)
@@ -39,3 +40,7 @@ curse 10469076 cbc-high-speed-fix-0.3.0-mc1.21.1.jar 8fd177716ac10c886083217b3b9
 jar tf cbc_at*.jar | grep -Ei "Projectile.*class|missile.*class|rocket.*class" || true
 mkdir -p "$dest"
 cp create*.jar sable.jar jade.jar SzzJttH8.jar cbc*.jar ritchies*.jar "$dest/"
+while read -r id file hash; do
+    curse "$id" "$file" "$hash"
+    cp "$file" "$dest/"
+done < "$root/scripts/raid-fixture.txt"

@@ -12,12 +12,19 @@ public final class Movement {
     private Movement() {}
     private static final boolean SABLE = ModList.get().isLoaded("sable");
 
+    public static boolean onPlot(Level level, BlockPos pos) {
+        return SABLE && level instanceof ServerLevel && SableProjection.onPlot(level,pos);
+    }
+
     public static BlockPos world(Level level, BlockPos pos) {
         return SABLE && level instanceof ServerLevel ? SableProjection.world(level,pos) : pos;
     }
 
     // Isolate optional linkage. Project for policy only. World I/O still addresses the actual plot block.
     private static final class SableProjection {
+        static boolean onPlot(Level level, BlockPos pos) {
+            return dev.ryanhcode.sable.Sable.HELPER.getContaining(level,pos) != null;
+        }
         static BlockPos world(Level level, BlockPos pos) {
             var helper = dev.ryanhcode.sable.Sable.HELPER;
             if (helper.getContaining(level,pos) == null) return pos;
