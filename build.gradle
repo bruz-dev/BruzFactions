@@ -20,3 +20,9 @@ repositories { mavenCentral() }
 
 repositories { maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } } }
 dependencies { compileOnly('maven.modrinth:gu7yAYhd:puxJkazX') { transitive = false } }
+
+// Compile against the server pack APIs. Neither mod is bundled or required at runtime.
+dependencies {
+    compileOnly('maven.modrinth:nvQzSEkH:j3kLnyzH') { transitive = false } // Jade 15.11
+    compileOnly('maven.modrinth:GWp4jCJj:bOiDu0LS') { transitive = false } // CBC 5.11.7
+}
