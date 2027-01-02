@@ -55,7 +55,7 @@ public final class CoreTest {
         cl.name="mine";check(s.resolve(f,"mine",cl.dimension,0,0)==cl,"renamed claim");
         cl.name="";check(cl.displayName().equals(cl.defaultName()),"reset name");
         check(!s.universalAllowed(cl,"turtle.dig"),"turtles default deny");
-        check(s.universalAllowed(cl,"blast.resistance"),"resistance defaults on");
+        check(!s.universalAllowed(cl,"outside.assemble"),"unknown assembly denied");
         check(s.universalAllowed(cl,"environment.tnt"),"TNT defaults allowed");
         check(!s.universalAllowed(cl,"environment.creeper"),"creepers default deny");
         rejected(()->setRule(f,f,"members","turtle.dig","allow"));
@@ -69,7 +69,7 @@ public final class CoreTest {
         setUniversal(cl,"turtle.dig","unset");check(!s.universalAllowed(cl,"turtle.dig"),"unset inherits group exact rule");check(s.universalAllowed(cl,"turtle.place"),"unset preserves other expanded category members");
         setUniversal(cl,"turtle.*","unset");check(!s.universalAllowed(cl,"turtle.dig"),"unset inherits group");
         setUniversal(g,"turtle.dig","unset");check(s.universalAllowed(cl,"turtle.dig"),"unset inherits faction");
-        setUniversal(cl,"blast.resistance","deny");check(!s.universalAllowed(cl,"blast.resistance"),"claim resistance off");
+        setUniversal(cl,"outside.assemble","allow");check(s.universalAllowed(cl,"outside.assemble"),"claim assembly opt-in");
         for(String node:UNIVERSAL)check(s.universalAllowed(cl,node)==s.universal(cl,node,true).allowed(),"fast and diagnostic universal agreement: "+node);
         // Automatic role follows actual faction membership and never grants administration.
         Rank linked=new Rank("partner");linked.priority=80;f.ranks.put(linked.id,linked);

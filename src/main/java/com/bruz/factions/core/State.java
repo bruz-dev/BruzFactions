@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 public final class State {
     public static final Set<String> TERRITORY = nodes("block:break,place,modify container:open,insert,extract access:door,trapdoor,gate,button,lever,bed,pressure_plate machine:use,configure,assemble,disassemble,wrench computer:use,program,peripheral transport:operate,configure,dock fluid:place,pickup explosive:place,ignite map:view waystone:use,arrive,configure");
     /** Actorless rules are never evaluated through player/rank permissions. */
-    public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland blast:resistance");
+    public static final Set<String> UNIVERSAL = nodes("turtle:enter,dig,place,interact,transfer automation:break,place,transfer,interact environment:tnt,creeper,fire,fluid,piston,hopper,mob_griefing,farmland outside:assemble,disassemble,unknown_explosion");
     public static final Set<String> ADMIN = nodes("faction:rename,configure member:invite,kick,ban role:create,delete,modify,assign permission:view,modify claim:create,remove,configure group:create,delete,modify location:view,create,delete,modify communication:motd log:view");
     private static final Map<String,String> UNIVERSAL_WILDCARDS=new HashMap<>();
     public static final Set<String> ALL = new TreeSet<>();
@@ -69,7 +69,7 @@ public final class State {
         for(var e:scope.rules.entrySet()){
             Set<String> catalog=e.getKey().equals("universal")?UNIVERSAL:ALL;
             var nodes=e.getValue().nodes;
-            nodes.keySet().removeIf(n->n.startsWith("entity.")||n.startsWith("item.")||n.equals("communication.announce"));
+            nodes.keySet().removeIf(n->n.startsWith("blast.")||n.startsWith("entity.")||n.startsWith("item.")||n.equals("communication.announce"));
             for(var old:new ArrayList<>(nodes.entrySet()))if(old.getKey().startsWith("rank.")){nodes.putIfAbsent("role."+old.getKey().substring(5),old.getValue());nodes.remove(old.getKey());}
             for(var rule:new ArrayList<>(nodes.entrySet()))if(rule.getKey().endsWith(".*")){
                 for(String n:catalog)if(matches(rule.getKey(),n))nodes.putIfAbsent(n,rule.getValue());
@@ -115,7 +115,7 @@ public final class State {
             }
         }
     }
-    private static void seedDefaults(Faction f){if(f.defaultsVersion<1){fillBaseline(f);f.defaultsVersion=1;}}
+    private static void seedDefaults(Faction f){if(f.defaultsVersion<2){fillBaseline(f);f.defaultsVersion=2;}}
     public static void resetRules(Faction f,Rules scope,String subject){
         scope.rules.remove(subject);
         if(scope!=f)return;
@@ -240,7 +240,7 @@ public final class State {
     }
     public static boolean universalPattern(String node){return UNIVERSAL.stream().anyMatch(n->matches(node,n));}
     public static boolean universalDefault(String node){
-        return node.equals("environment.tnt")||node.equals("blast.resistance");
+        return node.equals("environment.tnt");
     }
     public static void setUniversal(Rules scope,String node,String value){
         require(universalPattern(node),"Unknown universal node: "+node);
@@ -287,7 +287,7 @@ public final class State {
     public static void setRule(Faction f,Rules scope,String s,String n,String value){require(!s.equals("universal"),"Use universal rules.");validateNode(n);require(Set.of("allow","deny","unset").contains(value),"Invalid state.");require(!adminPattern(n)||scope==f&&internal(s),"Administrative permissions require internal faction-scope membership rules.");Rule r=scope.rules.computeIfAbsent(s,k->new Rule());for(String exact:ALL)if(matches(n,exact)){if(value.equals("unset")){String base=scope==f?baseline(s,exact):null;if(base==null)r.nodes.remove(exact);else r.nodes.put(exact,base);}else r.nodes.put(exact,value);}}
     public Decision decision(Faction f,Claim c,String p,String n,boolean explain){return decision(f,c,c==null||c.group==null?null:f.groups.get(c.group),p,n,explain);}
     public Decision decision(Faction f,Claim c,Group g,String p,String n,boolean explain){
-        if(n.startsWith("entity.")||n.startsWith("item."))return new Decision(true,"Unrestricted",List.of());
+        if(n.startsWith("blast.")||n.startsWith("entity.")||n.startsWith("item."))return new Decision(true,"Unrestricted",List.of());
         if(!ALL.contains(n))return new Decision(false,"Unknown node",List.of());
         if(f.owner.equals(p))return new Decision(true,"Owner",List.of("Owner: allow"));
         boolean admin=ADMIN.contains(n), member=f.members.containsKey(p);

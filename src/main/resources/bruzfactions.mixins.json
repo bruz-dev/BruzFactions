@@ -5,6 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ExplosionMixin",
+    "ProjectileTickMixin",
+    "CannonMixin",
+    "CannonDamageMixin",
+    "CannonBlastMixin",
+    "TaczMixin",
     "HopperMixin",
     "FluidMixin",
     "DestroyMixin",

@@ -43,7 +43,13 @@ public final class Protection {
     @SubscribeEvent
     public static void breaking(BlockEvent.BreakEvent e){if(!(e.getLevel() instanceof ServerLevel l)||!active())return;Player p=e.getPlayer();var c=claim(l,e.getPos());if(c==null)return;boolean ok=allowed(p,l,e.getPos(),"block.break");if(isAnchor(l.getBlockState(e.getPos())))ok=TurtlePolicy.current()==null&&!(p instanceof net.neoforged.neoforge.common.util.FakePlayer)&&(admin(p)||state().decision(state().factions.get(c.faction),null,p.getUUID().toString(),"claim.remove",false).allowed());if(!ok){e.setCanceled(true);deny(p,"You cannot break this block.");}}
     @SubscribeEvent
-    public static void interact(PlayerInteractEvent.RightClickBlock e){if(!(e.getLevel() instanceof ServerLevel l)||!active())return;var p=e.getPos();var player=e.getEntity();var b=l.getBlockState(p).getBlock();var item=e.getItemStack().getItem();String path=BuiltInRegistries.ITEM.getKey(item).getPath();String blockPath=BuiltInRegistries.BLOCK.getKey(b).getPath();String n;
+    public static void interact(PlayerInteractEvent.RightClickBlock e){if(!(e.getLevel() instanceof ServerLevel l)||!active())return;var p=e.getPos();var player=e.getEntity();
+        if(e.getItemStack().is(METER.get())){
+            e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+            if(l.hasChunkAt(p))tell(player, Integrity.describe(l,p));
+            return;
+        }
+        var b=l.getBlockState(p).getBlock();var item=e.getItemStack().getItem();String path=BuiltInRegistries.ITEM.getKey(item).getPath();String blockPath=BuiltInRegistries.BLOCK.getKey(b).getPath();String n;
         if(b instanceof DoorBlock)n="access.door";else if(b instanceof TrapDoorBlock)n="access.trapdoor";else if(b instanceof FenceGateBlock)n="access.gate";else if(b instanceof ButtonBlock)n="access.button";else if(b instanceof LeverBlock)n="access.lever";else if(b instanceof BedBlock)n="access.bed";else if(l.getBlockEntity(p) instanceof Container || l.getBlockEntity(p) instanceof MenuProvider)n="container.open";else if(BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals("computercraft"))n="computer.use";else if(l.getBlockEntity(p)!=null)n="machine.use";else n="block.modify";
         // A block item uses the actual placement event; deny the clicked interaction if it is a functional block.
         boolean plainPlacement=item instanceof BlockItem && n.equals("block.modify") && !blockPath.contains("tnt");
@@ -69,10 +75,16 @@ public final class Protection {
     @SubscribeEvent public static void trample(BlockEvent.FarmlandTrampleEvent e){if(e.getLevel() instanceof ServerLevel l&&!universal(l,e.getPos(),"environment.farmland"))e.setCanceled(true);}
     @SubscribeEvent public static void fluid(BlockEvent.FluidPlaceBlockEvent e){if(e.getLevel() instanceof ServerLevel l&&blockFluids(l,e.getLiquidPos(),e.getPos()))e.setCanceled(true);}
     @SubscribeEvent public static void piston(PistonEvent.Pre e){if(!(e.getLevel() instanceof ServerLevel l)||!active())return;var r=e.getStructureHelper();if(r==null||!r.resolve())return;var d=r.getPushDirection();for(BlockPos p:r.getToPush()){if(isAnchor(l.getBlockState(p))||blockPiston(l,e.getPos(),p)||blockPiston(l,p,p.relative(d))){e.setCanceled(true);return;}}for(BlockPos p:r.getToDestroy())if(isAnchor(l.getBlockState(p))||blockPiston(l,e.getPos(),p)){e.setCanceled(true);return;}}
-    @SubscribeEvent public static void explosion(ExplosionEvent.Detonate e){if(!(e.getLevel() instanceof ServerLevel l)||!active())return;
-        var source=e.getExplosion().getDirectSourceEntity();
-        String node=source!=null&&source.getType()==EntityType.CREEPER?"environment.creeper":source!=null&&(source.getType()==EntityType.TNT||source.getType()==EntityType.TNT_MINECART)?"environment.tnt":null;
-        if(node!=null)e.getAffectedBlocks().removeIf(p->!universal(l,p,node));}
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void explosion(ExplosionEvent.Detonate e) {
+        if(e.getLevel() instanceof ServerLevel l && active())
+            Integrity.detonate(l, e.getExplosion());
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void projectile(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e) {
+        if (e.getRayTraceResult() instanceof net.minecraft.world.phys.BlockHitResult hit)
+            Integrity.projectile(e.getProjectile(), hit.getBlockPos());
+    }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){if(!(e.getEntity() instanceof ServerPlayer p)||!active())return;String id=p.getUUID().toString();String name=p.getGameProfile().getName();if(!Objects.equals(state().players.put(id,name),name))store.dirty();int bound=state().bindIndividuals(id,name);if(bound>0)changed("",id,"permissions","Bound individual permission reservations in "+bound+" factions");var f=state().factionOf(id);if(f!=null&&!f.motd.isBlank())tell(p,f.name+": "+f.motd);}
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){UUID id=e.getEntity().getUUID();bypass.remove(id);chat.remove(id);debug.remove(id);lastDenial.remove(id);interactions.remove(id);menus.remove(id);FactionCommands.pending.remove(id.toString());GuiNetwork.forget(id);}
     static void message(ServerPlayer p,String text){var f=state().own(p.getUUID().toString());var color=ChatFormatting.getByName(f.color);if(color==null)color=ChatFormatting.WHITE;

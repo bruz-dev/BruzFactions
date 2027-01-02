@@ -26,7 +26,7 @@ final class PolicyPanel extends FactionPanel {
         rows.clear();int w=(journalWidth()-44)/2;
         button(20,34,w,ROW_H,"Universal",!universal,()->{universal=true;offset=0;query="";rebuildWidgets();});
         button(24+w,34,w,ROW_H,"Personal",universal,()->{universal=false;offset=0;query="";rebuildWidgets();});
-        EditBox search=field(20,56,journalWidth()-40,ROW_H,Component.literal("Search nodes"));search.setHint(Component.literal(universal?"Search turtle, blast, environment...":"Search subject or node..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
+        EditBox search=field(20,56,journalWidth()-40,ROW_H,Component.literal("Search nodes"));search.setHint(Component.literal(universal?"Search turtle, outside, environment...":"Search subject or node..."));search.setMaxLength(64);search.setValue(query);addRenderableWidget(search);
         rowCount=Math.max(1,(journalHeight()-135)/ROW);
         for(int i=0;i<rowCount;i++){int n=i;rows.add(rowButton(20,80+i*ROW,journalWidth()-40-BAR-2,ROW_H,"",true,()->edit(n)));}
         int y=journalHeight()-53,w2=(journalWidth()-44)/2;
