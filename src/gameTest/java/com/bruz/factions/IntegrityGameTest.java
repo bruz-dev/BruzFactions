@@ -113,6 +113,12 @@ public final class IntegrityGameTest {
             level.removeBlock(pos,false);
             LOGGER.info("Verified TaCZ glass protection and loaded movement adapters");
             level.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());
+            var transform = new dev.ryanhcode.sable.api.SubLevelAssemblyHelper.AssemblyTransform(
+                pos,pos.above(),0,net.minecraft.world.level.block.Rotation.NONE,level);
+            dev.ryanhcode.sable.api.SubLevelAssemblyHelper.moveBlocks(level,transform,java.util.List.of(pos));
+            helper.assertTrue(level.getBlockState(pos).is(Blocks.STONE) && level.getBlockState(pos.above()).isAir(),
+                "Sable move rejected before either write");
+            level.setBlockAndUpdate(pos.above(),Blocks.STONE.defaultBlockState());
             var assembly = Class.forName("dev.simulated_team.simulated.util.SimAssemblyHelper")
                 .getMethod("assembleFromSingleBlock",Level.class,BlockPos.class,BlockPos.class,boolean.class,boolean.class);
             try {
@@ -124,6 +130,8 @@ public final class IntegrityGameTest {
             }
             helper.assertTrue(level.getBlockState(pos).is(Blocks.STONE),"Denied assembly left cargo intact");
             level.removeBlock(pos,false);
+            level.removeBlock(pos.above(),false);
+            LOGGER.info("Verified Sable transfer and Simulated assembly denial");
         } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
     }
 }

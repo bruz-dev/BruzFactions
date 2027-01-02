@@ -21,6 +21,15 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 public abstract class SimAssemblyMixin {
     private static final String COLLECT = "Ldev/simulated_team/simulated/util/SimAssemblyHelper;disassembleAndAddCreateContraptions(Lnet/minecraft/world/level/Level;Ldev/ryanhcode/sable/companion/math/BoundingBox3ic;Ljava/util/Collection;ZLjava/util/List;)V";
 
+    // Validate the controller and initial target even when collection exits early or uses an empty set.
+    @Inject(method="assembleFromSingleBlock", at=@At("HEAD"))
+    private static void bruz$start(Level level, BlockPos first, BlockPos second, boolean a, boolean b,
+            CallbackInfoReturnable<?> ci) throws AssemblyException {
+        if ((first != null && !Movement.permits(level,first,"outside.assemble")) ||
+            (second != null && !Movement.permits(level,second,"outside.assemble")))
+            throw new AssemblyException(Component.literal("Faction territory denies assembly"));
+    }
+
     @Inject(method="assembleFromSingleBlock",at={@At(value="INVOKE",target=COLLECT),
         @At(value="INVOKE",target=COLLECT,shift=At.Shift.AFTER)},require=2)
     private static void bruz$assemble(Level level, BlockPos first, BlockPos second, boolean a, boolean b,
