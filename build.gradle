@@ -1,6 +1,6 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.150' }
 group = 'com.bruz.factions'
-version = '0.1.2-alpha'
+version = '0.2.0-alpha'
 base { archivesName = 'bruzfactions' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 neoForge {
@@ -21,7 +21,7 @@ repositories { mavenCentral() }
 repositories { maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } } }
 dependencies { compileOnly('maven.modrinth:gu7yAYhd:puxJkazX') { transitive = false } }
 
-// Compile against the server pack APIs. Neither mod is bundled or required at runtime.
+// Compile against the server pack APIs. These APIs are not bundled or required at runtime.
 dependencies {
     compileOnly('maven.modrinth:nvQzSEkH:j3kLnyzH') { transitive = false } // Jade 15.11
     compileOnly('maven.modrinth:GWp4jCJj:bOiDu0LS') { transitive = false } // CBC 5.11.7
@@ -35,7 +35,24 @@ if (project.hasProperty('raidTests')) {
     neoForge.runs {
         gameTestServer {
             type = 'gameTestServer'
+            gameDirectory = file("build/raidServer")
             systemProperty 'neoforge.enabledGameTestNamespaces', 'bruzfactions'
         }
     }
+}
+
+// Sable ships its companion interfaces as a nested jar. Expose them only to javac.
+configurations { sableApi }
+dependencies { sableApi('maven.modrinth:T9PomCSv:vmXpTRHT') { transitive = false } }
+def companion = tasks.register('extractSableApi', Sync) {
+    from({ zipTree(configurations.sableApi.singleFile) }) {
+        include 'META-INF/jarjar/*.jar'
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('sableApi')
+}
+tasks.named('compileJava') {
+    dependsOn companion
+    classpath += fileTree(layout.buildDirectory.dir('sableApi')) { include '*.jar' }
 }

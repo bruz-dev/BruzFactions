@@ -19,6 +19,21 @@ public final class IntegrityGameTest {
         var faction = state().create("Test"+UUID.randomUUID().toString().substring(0,8), UUID.randomUUID().toString());
         state().addClaim(faction,dim(level),pos.getX(),pos.getY(),pos.getZ(),10);
         try {
+            if (net.neoforged.fml.ModList.get().isLoaded("createbigcannons")) {
+                var target = pos.above();
+                level.setBlockAndUpdate(target,Blocks.STONE.defaultBlockState());
+                com.simibubi.create.foundation.utility.BlockHelper.destroyBlock(level,target,1f);
+                helper.assertTrue(level.getBlockState(target).is(Blocks.STONE),"Anonymous drill blocked");
+                var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(
+                    net.minecraft.resources.ResourceLocation.parse("createbigcannons:shot"));
+                var shot = type.create(level);
+                shot.setPos(target.getCenter().add(-2,0,0));
+                shot.setDeltaMovement(20,0,0);
+                shot.tick();
+                helper.assertTrue(Integrity.describe(level,target).contains("30 / 60"),"CBC impact stops at wall");
+                level.removeBlock(target,false);
+                LOGGER.info("Verified Create drill denial and CBC impact on a claimed wall");
+            }
             level.setBlockAndUpdate(pos,Blocks.OBSIDIAN.defaultBlockState());
             for (int i=0;i<2;i++) {
                 var tnt = new PrimedTnt(level,pos.getX()+0.5,pos.getY()+1.1,pos.getZ()+0.5,null);

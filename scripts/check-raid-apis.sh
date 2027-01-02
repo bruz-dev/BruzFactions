@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Inspect released optional mods without installing or executing them.
+# Download the pinned integration fixture into the disposable GameTest directory only.
+cd "$(dirname "$0")/.."
+dest="$PWD/build/raidServer/mods"
 set -euo pipefail
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
@@ -24,10 +26,16 @@ test "$(grep -c 'Method disassembleAndAddCreateContraptions:' sim.txt)" -ge 2
 fetch create UjX6dr61
 fetch sable vmXpTRHT
 fetch create-big-cannons bOiDu0LS
-for file in *.jar; do
-    echo "$file"
-    unzip -p "$file" META-INF/neoforge.mods.toml 2>/dev/null | grep -E '(modId|versionRange|type) *=' || true
-done
-for mod in ritchies-projectile-library veil tacz-1.21.1 timeless-and-classics-zero; do
-    curl -fsSL --retry 2 "https://api.modrinth.com/v2/project/$mod/version?loaders=%5B%22neoforge%22%5D&game_versions=%5B%221.21.1%22%5D" | jq -r '.[:8][]|[.project_id,.id,.version_number]|@tsv' || true
-done
+fetch jade j3kLnyzH
+fetch SzzJttH8 ynVt8gti
+curse() {
+    local id=$1 file=$2 hash=$3
+    curl -fsSL --retry 3 "https://edge.forgecdn.net/files/${id:0:-3}/${id: -3}/$file" -o "$file"
+    echo "$hash  $file" | sha1sum -c -
+}
+curse 7587771 ritchiesprojectilelib-2.1.2-mc.1.21.1-neoforge.jar ec2e4996f8bee8714173e603e379fef8a6901765
+curse 8025674 cbc_at_Neoforge_1.21.1_0.1.4c.jar c209e451ae6830dc2cc83c3b3cc9cb0490778998
+curse 10469076 cbc-high-speed-fix-0.3.0-mc1.21.1.jar 8fd177716ac10c886083217b3b9f2dda5f351a93
+jar tf cbc_at*.jar | grep -Ei "Projectile.*class|missile.*class|rocket.*class" || true
+mkdir -p "$dest"
+cp create*.jar sable.jar jade.jar SzzJttH8.jar cbc*.jar ritchies*.jar "$dest/"
