@@ -1,14 +1,14 @@
-# BruzFactions 0.1.2-alpha — source release
+# BruzFactions 0.2.0-alpha — source release
 
 Native NeoForge factions, physical chunk claims and industrial logistics for Minecraft **1.21.1**, **NeoForge 21.1.268**, **Java 21**. No KubeJS runtime dependency, no formal warfare/diplomacy, no economy or vehicle-management subsystem. A native command-backed faction management UI includes a territory atlas; the local text map respects private-by-default claim visibility.
 
-**Status:** development source, not an installable mod JAR. The current dependency-independent model passed 863 regression checks in Java 21. The NeoForge/Brigadier/Gson adapters and Mixins have NOT been dependency-compiled or launched. No multiplayer or modpack integration test has been run. Do not deploy to a competitive SMP until the checklist in `docs/TESTING.md` passes. Some proposed permission nodes are extension points, not enforced game mechanics; see `docs/PROTECTION.md`.
+**Development alpha.** See [Structural integrity](docs/INTEGRITY.md) for raid balance, migration and compatibility limits. Run the dedicated server checklist before opening a competitive world.
 
 ## Build and install
 
-1. Install JDK 21 (set `JAVA_HOME`) and Gradle **9.2.1** (the official current 1.21.1 ModDevGradle MDK wrapper target at authoring time). Extract this archive. Internet access is needed for the initial Gradle and NeoForge dependency resolution.
-2. Open the `BruzFactions` directory as a Gradle project in IntelliJ IDEA, or run `gradle --version` in that directory to confirm your Java/Gradle setup. Use the included `scripts/build.bat` on Windows or `bash scripts/build.sh` on Linux/macOS, or execute `gradle clean build`.
-3. Gradle should create `build/libs/bruzfactions-0.1.2-alpha.jar` **if the build succeeds**. For a standard Gradle wrapper, run `gradle wrapper --gradle-version 9.2.1` with Gradle installed; the wrapper binary is not supplied. `gradle runServer` and `gradle runClient` launch the dev environments; accept the Minecraft EULA in the development run folder if prompted.
+1. Use JDK 21. The repository includes the Gradle 8.10 wrapper.
+2. Run `bash gradlew clean build` (Windows `gradlew.bat clean build`). The first run downloads the toolchain dependencies.
+3. Use `build/libs/bruzfactions-0.2.0-alpha.jar`. Only build with `-PraidTests` on a disposable GameTest instance.
 4. Use the built JAR on both the server and every client (custom registered block/item). First test on a new disposable world with NeoForge alone, then with your entire pack. Never put the ZIP in the mods directory.
 5. Keep KubeJS for recipes and progression, but **disable the old faction commands, faction event handlers, faction data startup script and old claim block registration** on both server and clients. The old block ID is `kubejs:claimblock`; the new one is `bruzfactions:claimblock`. These are not automatically remapped. Back up the existing world and KubeJS directory before changing registrations. Existing faction data and old claim blocks require an explicit migration; no migration is supplied. For a new server this is not an issue.
 
@@ -30,18 +30,9 @@ Steve must first have joined the server and then accept with `/f join Ironworks`
 
 ## Configuration and data
 
-On first run, the mod creates `<world>/bruzfactions/config.json` and `<world>/bruzfactions/state.json` (the latter on the first save). Config example:
+The world directory contains `bruzfactions/config.json` (claimLimit, default 128, range 0–100000), `bruzfactions/integrity.json` (SI rules) and `bruzfactions/state.json` (factions). Use `/fa reload` for JSON configuration, `/reload` for datapack tags. A faction-specific override uses `/fa faction limit <faction> <amount>` with -1 to reset. Back up the entire world, including dimension data. SI uses separate dimension SavedData files.
 
-```json
-{
-  "claimLimit": 128,
-  "blastMultiplier": 2.0
-}
-```
-
-`claimLimit` 0–100000; a faction-specific override uses `/fa faction limit <faction> <amount>`; `-1` resets to server default. `blastMultiplier` 1–20. `/fa reload` loads configuration only. Default blast multiplier is applied to existing resistance during vanilla explosion propagation, not a random post-explosion survival chance. The anchor base resistance is 6; claimed resistance is 12 at default. Stronger explosives or contact TNT may breach it, but exact blast balance must be tested. Creeper block damage in claims is filtered by default. Universal faction/group/chunk rules now supersede the old blockCreeperDamage, blockBoundaryAutomation and blockBoundaryFluids config flags (ignored if present). Older player/rank turtle or automation permissions no longer control those mechanics; configure universal rules explicitly. Back up before updating.
-
-Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory. It is intentionally NOT Minecraft SavedData to allow independent validation, backups and straightforward inspection. Writes are dirty-state batched (every 200 ticks, overworld save and orderly shutdown). The world and JSON snapshots are not a single crash-atomic transaction: if a crash creates mismatches, `/fa claim validate` reports loaded missing anchors; repair explicitly. Always back up both world and metadata together. Restore only permits metadata backups with identical anchor locations; it cannot restore physical blocks.
+Faction metadata storage is a world-local atomic JSON snapshot, loaded once and indexed in memory. It is intentionally NOT Minecraft SavedData to allow independent validation, backups and straightforward inspection. Writes are dirty-state batched (every 200 ticks, overworld save and orderly shutdown). The world and JSON snapshots are not a single crash-atomic transaction: if a crash creates mismatches, `/fa claim validate` reports loaded missing anchors; repair explicitly. Always back up both world and metadata together. Restore only permits metadata backups with identical anchor locations; it cannot restore physical blocks.
 
 `/fa bypass on` is opt-in for a level-2+ operator, not automatic. `/fa validate` checks the model and loaded anchor consistency. `/fa backup` makes a state snapshot; `/fa restore <filename>` requires confirmation. Backups are not world backups.
 
@@ -52,7 +43,7 @@ Storage is a world-local atomic JSON snapshot, loaded once and indexed in memory
 - `FactionCommands.java` — Brigadier registration, contextual arguments, command handlers, confirmation checks, administration.
 - `BruzFactions.java` — registries, server lifecycle, central authorization and claim anchor.
 - `Protection.java` — NeoForge events, physical claiming, colored faction chat and menu context.
-- `mixin/` — vanilla explosion resistance, hopper, fluid, fire, destruction, menu and optional CC:Tweaked 1.119.0 turtle hooks.
+- `mixin/` — SI contacts and movement checks, hopper, fluid, fire, destruction, menu and optional CC:Tweaked 1.122.0 turtle hooks.
 - `src/main/resources` — original claim texture, native block/item models, recipe, loot table, tool/contraption tags, mod metadata.
 - `src/test` — offline Java-only tests.
 

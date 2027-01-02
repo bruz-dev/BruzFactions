@@ -28,6 +28,7 @@ fetch create UjX6dr61
 fetch sable vmXpTRHT
 fetch create-big-cannons bOiDu0LS
 fetch jade j3kLnyzH
+fetch cc-tweaked 2jhB1Ii4
 fetch SzzJttH8 ynVt8gti
 curse() {
     local id=$1 file=$2 hash=$3
@@ -45,8 +46,8 @@ curse 7587771 ritchiesprojectilelib-2.1.2-mc.1.21.1-neoforge.jar ec2e4996f8bee87
 curse 8025674 cbc_at_Neoforge_1.21.1_0.1.4c.jar c209e451ae6830dc2cc83c3b3cc9cb0490778998
 curse 10469076 cbc-high-speed-fix-0.3.0-mc1.21.1.jar 8fd177716ac10c886083217b3b9f2dda5f351a93
 mkdir -p "$dest"
-cp create*.jar sable.jar jade.jar SzzJttH8.jar cbc*.jar ritchies*.jar "$dest/"
+cp create*.jar cc-tweaked.jar sable.jar jade.jar SzzJttH8.jar cbc*.jar ritchies*.jar "$dest/"
 while read -r id file hash; do
-    curse "$id" "$file" "$hash" || { echo "::warning::Missing fixture $file"; continue; }
+    curse "$id" "$file" "$hash"
     cp "$file" "$dest/"
 done < "$root/scripts/raid-fixture.txt"

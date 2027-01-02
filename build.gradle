@@ -19,7 +19,7 @@ check.dependsOn coreTest
 repositories { mavenCentral() }
 
 repositories { maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } } }
-dependencies { compileOnly('maven.modrinth:gu7yAYhd:puxJkazX') { transitive = false } }
+dependencies { compileOnly('maven.modrinth:gu7yAYhd:2jhB1Ii4') { transitive = false } }
 
 // Compile against the server pack APIs. These APIs are not bundled or required at runtime.
 dependencies {

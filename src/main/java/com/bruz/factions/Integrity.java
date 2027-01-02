@@ -21,6 +21,8 @@ public final class Integrity {
         boolean bruz$explosive();
     }
 
+    public interface Autocannon {}
+
     public interface Blast {
         LongOpenHashSet bruz$contacts();
         boolean bruz$damagesBlocks();
@@ -46,6 +48,8 @@ public final class Integrity {
         RaidRules rules = store.integrity.rules;
         if (source instanceof Ammo bullet)
             return rules.power(id(source), bullet.bruz$gun(), bullet.bruz$ammo(), bullet.bruz$explosive(), false);
+        if (source instanceof Autocannon && id(source).startsWith("cbc_at:"))
+            return rules.entities.getOrDefault(id(source),rules.damage.get("autocannon"));
         return rules.power(id(source), null, null, explosion, cannon);
     }
 

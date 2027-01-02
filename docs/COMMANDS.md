@@ -136,10 +136,11 @@ Example:
 /f perm set claim here universal turtle.dig deny
 /f perm explain claim here universal turtle.dig
 /f perm set claim here universal turtle.dig unset
-/f perm set faction universal blast.resistance allow
+/f perm set faction universal outside.assemble deny
+/f perm set claim here universal outside.disassemble allow
 ```
 
-Universal defaults: TNT block damage and increased blast resistance are allowed; turtles, generic automation, creeper block damage, vanilla fire spread/burning, fluid flow, piston moves, hopper transfers, mob griefing and farmland trampling are denied. The last three industrial mechanics need explicit opt-in in existing factories. Both endpoints must allow fluid/hopper transfers and piston movement. TNT and creeper settings control affected blocks, not player damage. RPG/cannon explosions are not in the environmental allow/deny category. Custom raid projectile paths are not fully integrated yet.
+Only `environment.tnt` defaults to allow. Industrial actions, unknown explosions and creeper block damage require explicit opt-in. Both endpoints must allow fluid and hopper transfers and piston movement. TNT and creeper settings govern block damage. Known raid weapons use [server SI rules](INTEGRITY.md).
 
 ## Locations and auditing
 

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import java.lang.reflect.Field;
 
-/** CC:Tweaked 1.119.0 command dispatch. Optional when CC is absent. */
+/** CC:Tweaked 1.122.0 command dispatch. Optional when CC is absent. */
 @Pseudo
 @Mixin(targets="dan200.computercraft.shared.turtle.core.TurtleBrain",remap=false)
 public abstract class TurtleBrainMixin {
