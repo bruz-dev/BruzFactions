@@ -15,5 +15,5 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: bash scripts/test-core.sh
-      - run: bash gradlew --no-daemon build
       - run: bash scripts/check-raid-apis.sh
+      - run: bash gradlew --no-daemon build

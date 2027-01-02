@@ -20,3 +20,7 @@ for jar in *.jar; do
     jar tf "$jar" | grep -E '(Assembly|Disassembl|Assembler).*class$' || true
 done
 javap -classpath '*' -p dev.simulated_team.simulated.util.SimAssemblyHelper
+javap -classpath '*' -c -p dev.simulated_team.simulated.util.SimAssemblyHelper | grep -E 'public static|invoke.*(Transform|Assembly|Disassembl|moveBlocks|addSplit|BlockPos|[Cc]ontraption|removeSubLevel)|astore +[0-9]+$'
+javap -classpath '*' -p dev.simulated_team.simulated.util.assembly.SimAssemblyException
+javap -classpath '*' -p dev.simulated_team.simulated.util.assembly.SimAssemblyContraption
+javap -classpath '*' -p dev.simulated_team.simulated.content.blocks.physics_assembler.PhysicsAssemblerBlockEntity
