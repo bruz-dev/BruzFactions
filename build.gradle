@@ -25,6 +25,7 @@ dependencies { compileOnly('maven.modrinth:gu7yAYhd:2jhB1Ii4') { transitive = fa
 dependencies {
     compileOnly('maven.modrinth:nvQzSEkH:j3kLnyzH') { transitive = false } // Jade 15.11
     compileOnly('maven.modrinth:GWp4jCJj:bOiDu0LS') { transitive = false } // CBC 5.11.7
+    compileOnly('maven.modrinth:SzzJttH8:ynVt8gti') { transitive = false } // TaCZ raid fixture
     compileOnly('maven.modrinth:LNytGWDc:UjX6dr61') { transitive = false } // Create 6.0.10
     compileOnly('maven.modrinth:T9PomCSv:vmXpTRHT') { transitive = false } // Sable 2.0.7
 }

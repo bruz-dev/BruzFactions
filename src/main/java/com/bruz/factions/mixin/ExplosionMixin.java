@@ -35,7 +35,7 @@ public abstract class ExplosionMixin implements Integrity.Blast {
         target="Lnet/minecraft/world/level/ExplosionDamageCalculator;getBlockExplosionResistance(Lnet/minecraft/world/level/Explosion;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Ljava/util/Optional;"))
     private Optional<Float> bruz$contact(ExplosionDamageCalculator calculator, Explosion explosion,
             BlockGetter world, BlockPos pos, BlockState block, FluidState fluid, Operation<Optional<Float>> original) {
-        if (!block.isAir() && world instanceof ServerLevel && bruz$damagesBlocks()) bruz$contacts().add(pos.asLong());
+        Integrity.blastContact(explosion,world,pos,block);
         return original.call(calculator,explosion,world,pos,block,fluid);
     }
 

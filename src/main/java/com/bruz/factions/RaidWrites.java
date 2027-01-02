@@ -17,6 +17,32 @@ public final class RaidWrites {
     private static final ThreadLocal<Entity> CURRENT = new ThreadLocal<>();
     private record Breach(ServerLevel level, BlockPos pos) {}
     private static final ThreadLocal<Breach> BREACH = new ThreadLocal<>();
+    private record CannonImpact(Level level, BlockPos pos, boolean canPenetrate) {}
+    private static final ThreadLocal<CannonImpact> CANNON = new ThreadLocal<>();
+
+    /** The native penetration calculation sees a surviving SI block as unbreakable.
+     * Keep this separate from the blast terrain veto: a fuze may detonate synchronously. */
+    public static Boolean cannonTerrain(Level level, BlockPos pos) {
+        CannonImpact hit = CANNON.get();
+        return hit != null && hit.level() == level && hit.pos().equals(pos) ? hit.canPenetrate() : null;
+    }
+
+    public static <T> T cannonCollision(Entity round, BlockPos pos, boolean breached, Supplier<T> nativeImpact) {
+        CannonImpact old = CANNON.get();
+        CANNON.set(new CannonImpact(round.level(),pos.immutable(),breached));
+        T result;
+        try { result = nativeImpact.get(); }
+        finally {
+            if (old == null) CANNON.remove();
+            else CANNON.set(old);
+        }
+        // Native CBC may void a penetrated cell; use the already authorized SI
+        // breach instead, with normal drops. Also breach when native armour stops
+        // a projectile despite its SI having reached zero.
+        if (breached && !round.level().getBlockState(pos).isAir())
+            breach((ServerLevel)round.level(),pos,round);
+        return result;
+    }
 
     public static void tick(Entity projectile, Runnable tick) {
         Entity old = CURRENT.get();
@@ -29,6 +55,10 @@ public final class RaidWrites {
     }
 
     public static boolean intercept(Level level, BlockPos pos) {
+        if (authorizedBreach(level,pos)) return false;
+        // Do not let the native penetration write bypass SI, including calls
+        // outside tickNonPassenger (e.g. High Speed Fix or a direct test tick).
+        if (cannonTerrain(level,pos) != null) return true;
         Entity source = CURRENT.get();
         if (source == null || source.level() != level || !Integrity.protectedAt(level,pos)) return false;
         Integrity.projectile(source,pos);

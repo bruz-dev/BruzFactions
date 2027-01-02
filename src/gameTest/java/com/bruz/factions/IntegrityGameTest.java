@@ -48,6 +48,10 @@ public final class IntegrityGameTest {
                 shot.setDeltaMovement(20,0,0);
                 shot.tick();
                 helper.assertTrue(Integrity.describe(level,target).contains("30 / 60"),"CBC impact stops at wall");
+                shot.tick();
+                helper.assertTrue(!shot.isRemoved() && ((rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile)shot).isInGround(),
+                    "CBC non-shattered shot lodges instead of disappearing");
+                shot.discard();
                 var auto = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("createbigcannons:ap_autocannon")).create(level);
                 auto.setPos(target.getCenter().add(-2,0,0));
                 auto.setDeltaMovement(20,0,0);
@@ -62,6 +66,8 @@ public final class IntegrityGameTest {
                     "CBC AT rocket after 31 prior damage: " + Integrity.describe(level,target));
                 level.removeBlock(target,false);
                 integration(helper,pos.below());
+                launcherBlasts(helper,pos);
+                armedShell(helper,pos);
                 LOGGER.info("Verified Create drill denial and CBC impact on a claimed wall");
             }
             level.setBlockAndUpdate(pos,Blocks.OBSIDIAN.defaultBlockState());
@@ -175,6 +181,100 @@ public final class IntegrityGameTest {
     private static int countDrops(GameTestHelper helper, BlockPos pos, Item item) {
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(3),
             e -> e.getItem().is(item)).stream().mapToInt(e -> e.getItem().getCount()).sum();
+    }
+
+    // Use actual TaCZ hit handling rather than a fabricated vanilla explosion.
+    // Fresh test walls are away from the other fixtures, in the same claimed chunk.
+    private static void launcherBlasts(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
+        var enabled = com.tacz.guns.config.common.AmmoConfig.EXPLOSIVE_AMMO_DESTROYS_BLOCK;
+        boolean old = enabled.get();
+        try {
+            enabled.set(true);
+            var wall = new BlockPos((pos.getX() & ~15)+8,pos.getY()+12,(pos.getZ() & ~15)+8);
+            launcherBlast(helper,wall,"rpg7",3,true,270);
+            launcherBlast(helper,wall.above(9),"m320",6,false,270);
+            enabled.set(false);
+            launcherBlast(helper,wall.above(18),"m320",6,false,300);
+            LOGGER.info("Verified RPG-7 and M320 blast-ray SI and disabled terrain damage");
+        } finally {
+            enabled.set(old);
+        }
+    }
+
+    private static void launcherBlast(GameTestHelper helper, BlockPos target, String gun,
+            float radius, boolean destroy, int expected) {
+        var level = helper.getLevel();
+        for (int y=-1;y<=1;y++) for (int z=-1;z<=1;z++)
+            level.setBlockAndUpdate(target.offset(0,y,z),Blocks.OBSIDIAN.defaultBlockState());
+        var bullet = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tacz:bullet")).create(level);
+        var hit = new BlockHitResult(target.getCenter().add(-0.5,0,0),Direction.WEST,target,false);
+        bullet.setPos(target.getCenter().add(-2,0,0));
+        try {
+            setBulletField(bullet,"gunId",ResourceLocation.parse("tacz:"+gun));
+            setBulletField(bullet,"explosion",true);
+            setBulletField(bullet,"explosionRadius",radius);
+            setBulletField(bullet,"explosionDestroyBlock",destroy);
+            var method = bullet.getClass().getDeclaredMethod("onHitBlock",BlockHitResult.class,Vec3.class,Vec3.class);
+            method.setAccessible(true);
+            RaidWrites.tick(bullet,() -> {
+                try { method.invoke(bullet,hit,bullet.position(),hit.getLocation()); }
+                catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+            });
+            helper.assertTrue(Integrity.describe(level,target).contains(expected+" / 300"),
+                gun+" direct contact debited exactly once: "+Integrity.describe(level,target));
+            helper.assertTrue(Integrity.describe(level,target.above()).contains(expected+" / 300"),
+                gun+" adjacent contact: "+Integrity.describe(level,target.above()));
+            helper.assertTrue(level.getBlockState(target).is(Blocks.OBSIDIAN),"Surviving SI keeps wall intact");
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+        finally {
+            bullet.discard();
+            for (int y=-1;y<=1;y++) for (int z=-1;z<=1;z++) level.removeBlock(target.offset(0,y,z),false);
+        }
+    }
+
+    private static void armedShell(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
+        var target = new BlockPos((pos.getX() & ~15)+8,pos.getY()+40,(pos.getZ() & ~15)+8);
+        var neighbour = target.west().above();
+        var shell = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("createbigcannons:he_shell")).create(level);
+        // Deterministic impact fuse, using the real CBC config and item. Reflection
+        // avoids a compile dependency on Create's nested Catnip config library.
+        try {
+            var configs = Class.forName("rbasamoyai.createbigcannons.config.CBCConfigs");
+            var server = configs.getMethod("server").invoke(null);
+            var munitions = server.getClass().getField("munitions").get(server);
+            var chance = munitions.getClass().getField("impactFuzeDetonationChance").get(munitions);
+            var set = chance.getClass().getMethod("set",Object.class);
+            Object old = chance.getClass().getMethod("get").invoke(chance);
+            try {
+                set.invoke(chance,1.0d);
+                level.setBlockAndUpdate(target,Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(neighbour,Blocks.GLASS.defaultBlockState());
+                var fuze = BuiltInRegistries.ITEM.get(ResourceLocation.parse("createbigcannons:impact_fuze"));
+                shell.getClass().getMethod("setFuze",ItemStack.class).invoke(shell,new ItemStack(fuze));
+                shell.setPos(target.getCenter().add(-2,0,0));
+                shell.setDeltaMovement(20,0,0);
+                RaidWrites.tick(shell,shell::tick);
+                helper.assertTrue(Integrity.describe(level,target).contains("10 / 60"),"HE contact and blast debit once");
+                helper.assertTrue(level.getBlockState(neighbour).isAir(),"Armed HE shell breaches nearby glass");
+                RaidWrites.tick(shell,shell::tick);
+                helper.assertTrue(shell.isRemoved(),"Impact-fuzed HE shell detonated rather than lodging");
+                LOGGER.info("Verified CBC impact-fuzed HE shell explosion and adjacent breach");
+            } finally { set.invoke(chance,old); }
+        } catch (ReflectiveOperationException ex) { throw new AssertionError(ex); }
+        finally {
+            shell.discard();
+            level.removeBlock(target,false);
+            level.removeBlock(neighbour,false);
+        }
+    }
+
+    private static void setBulletField(net.minecraft.world.entity.Entity bullet, String name, Object value)
+            throws ReflectiveOperationException {
+        var field = bullet.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(bullet,value);
     }
 
     private static void integration(GameTestHelper helper, BlockPos pos) {

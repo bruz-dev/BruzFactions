@@ -27,6 +27,12 @@ public final class Integrity {
 
     public interface Autocannon {}
 
+    /** Optional blast adapters may veto terrain damage or allow SI-only terrain damage. */
+    public interface BlastPolicy {
+        default boolean bruz$allowsDamage() { return true; }
+        default boolean bruz$siOnly() { return false; }
+    }
+
     public interface Blast {
         LongOpenHashSet bruz$contacts();
         boolean bruz$damagesBlocks();
@@ -76,12 +82,17 @@ public final class Integrity {
         return level instanceof ServerLevel && active() && claim(level,pos) != null;
     }
 
-    public static boolean cannon(Entity round, BlockPos pos) {
-        ServerLevel level = (ServerLevel)round.level();
-        return strike(level,pos,round,power(round,false,true)) && RaidWrites.breach(level,pos,round);
+    /** Debit before the native cannon collision, but defer removal until it has
+     * calculated its physical response using the real block state. */
+    public static boolean cannonDebit(Entity round, BlockPos pos) {
+        return protectedAt(round.level(),pos) &&
+            strike((ServerLevel)round.level(),pos,round,power(round,false,true));
     }
 
     public static void projectile(Entity round, BlockPos pos) {
+        // Explosive TaCZ rounds are handled by their actual blast, not an early
+        // impact debit that can remove the block before the explosion traces it.
+        if (round instanceof Ammo bullet && bullet.bruz$explosive()) return;
         if (round.level() instanceof ServerLevel level && active() && claim(level,pos) != null &&
             strike(level,pos,round,power(round,false,false)))
             RaidWrites.breach(level,pos,round);
@@ -97,6 +108,19 @@ public final class Integrity {
         return "outside.unknown_explosion";
     }
 
+    private static boolean damagesBlocks(Explosion explosion) {
+        Blast blast = (Blast)explosion;
+        if (explosion instanceof BlastPolicy policy)
+            return policy.bruz$allowsDamage() && (blast.bruz$damagesBlocks() || policy.bruz$siOnly());
+        return blast.bruz$damagesBlocks();
+    }
+
+    /** Called by both native ray tracers before subtracting block resistance. */
+    public static void blastContact(Explosion explosion, BlockGetter world, BlockPos pos, BlockState block) {
+        if (world instanceof ServerLevel && active() && !block.isAir() && damagesBlocks(explosion))
+            ((Blast)explosion).bruz$contacts().add(pos.asLong());
+    }
+
     public static void detonate(ServerLevel level, Explosion explosion) {
         Blast blast = (Blast)explosion;
         LongOpenHashSet targets = blast.bruz$contacts();
@@ -106,7 +130,7 @@ public final class Integrity {
             targets.add(pos.asLong());
             return true;
         });
-        if (!blast.bruz$damagesBlocks()) {
+        if (!damagesBlocks(explosion)) {
             targets.clear();
             return;
         }
