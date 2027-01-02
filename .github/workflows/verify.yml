@@ -17,5 +17,6 @@ jobs:
           cache: gradle
       - run: bash scripts/test-core.sh
       - run: bash scripts/check-raid-apis.sh
+      - run: python3 scripts/extended-fixture.py
       - run: bash gradlew --no-daemon build
       - run: bash gradlew --no-daemon -PraidTests runGameTestServer
