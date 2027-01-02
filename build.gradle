@@ -32,6 +32,11 @@ dependencies {
 if (project.hasProperty('raidTests')) {
     sourceSets.main.java.srcDir 'src/gameTest/java'
     sourceSets.main.resources.srcDir 'src/gameTest/resources'
+    tasks.named('processResources') {
+        filesMatching('bruzfactions.mixins.json') {
+            filter { line -> line.replace('"mixins": [', '"mixins": ["RaidDiscoveryMixin",') }
+        }
+    }
     neoForge.runs {
         gameTestServer {
             type = 'gameTestServer'

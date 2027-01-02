@@ -25,7 +25,7 @@ jobs:
           cache: gradle
       - run: bash scripts/test-core.sh
       - run: bash scripts/check-raid-apis.sh
-      - if: inputs.extended
+      - if: inputs.extended || github.event_name == 'pull_request'
         run: python3 scripts/extended-fixture.py
       - run: bash gradlew --no-daemon build
       - name: Run and verify the modded GameTest server
@@ -33,6 +33,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          bash gradlew --no-daemon -PraidTests runGameTestServer | tee build/raid-test.log
+          timeout --kill-after=15s 165s bash gradlew --no-daemon -PraidTests runGameTestServer > build/raid-test.log 2>&1 || {
+            grep -E 'Caused by:|Exception in thread|ERROR.*LogTestReporter|FAILED|FATAL|error:|requires .*but' build/raid-test.log | tail -40 || true
+            tail -50 build/raid-test.log
+            exit 1
+          }
+          grep -E 'Verified |Validated .* registered|BruzFactions/|GAME TESTS COMPLETE|ERROR.*RecipeManager|Unknown block:|^\s+.* [(][a-z0-9_]+[)]$' build/raid-test.log || true
           grep -F 'Verified Sable transfer and Simulated assembly denial' build/raid-test.log
           grep -E 'All [1-9][0-9]* required tests passed' build/raid-test.log
